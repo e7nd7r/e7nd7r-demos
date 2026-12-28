@@ -36,7 +36,12 @@ type Content<T> = T extends (infer Item)[]
 
 export type PhotoIds = Record<PhotoName, Media['id']>
 
-export const rooms: Content<Room>[] = [
+type ServiceName = 'Breakfast' | 'Beach kit' | 'Airport transfer' | 'Massage'
+
+/** The services that a room includes are written by name too. */
+type RoomContent = Omit<Content<Room>, 'includedServices'> & { includedServices: ServiceName[] }
+
+export const rooms: RoomContent[] = [
   {
     name: 'Garden Room',
     slug: 'garden-room',
@@ -54,6 +59,7 @@ export const rooms: Content<Room>[] = [
       { name: 'Air conditioning' },
       { name: 'Wi-Fi' },
     ],
+    includedServices: ['Breakfast'],
   },
   {
     name: 'Palm Room',
@@ -73,6 +79,7 @@ export const rooms: Content<Room>[] = [
       { name: 'Television' },
       { name: 'Small fridge' },
     ],
+    includedServices: ['Beach kit'],
   },
   {
     name: 'Ocean Suite',
@@ -96,6 +103,7 @@ export const rooms: Content<Room>[] = [
       { name: 'Wi-Fi' },
       { name: 'Coffee maker', description: 'With coffee grown in Nayarit.' },
     ],
+    includedServices: ['Breakfast', 'Beach kit', 'Airport transfer'],
   },
   {
     name: 'Family Loft',
@@ -114,6 +122,7 @@ export const rooms: Content<Room>[] = [
       { name: 'Air conditioning' },
       { name: 'Wi-Fi' },
     ],
+    includedServices: ['Breakfast', 'Beach kit'],
   },
 ]
 
@@ -207,32 +216,32 @@ export const places: Content<Place>[] = [
   },
 ]
 
-export const services: Content<Service>[] = [
+export const services: (Content<Service> & { name: ServiceName })[] = [
   {
     name: 'Breakfast',
-    description: 'Eggs to order, fruit, sweet bread and coffee, served in the courtyard.',
+    description:
+      'Eggs to order, fruit, sweet bread and coffee, served in the courtyard. The price is per person.',
     photos: ['breakfast'],
     schedule: 'Every day, 7:30 AM to 10:30 AM',
-    included: true,
+    price: 14,
   },
   {
     name: 'Beach kit',
-    description: 'Towels, an umbrella and two chairs to take to the beach for the day.',
-    included: true,
+    description:
+      'Towels, an umbrella and two chairs to take to the beach for the day. The price is per day.',
+    price: 20,
   },
   {
     name: 'Airport transfer',
     description:
       'A private car from or to Puerto Vallarta airport, for up to four people. The price is per trip.',
     schedule: 'Any time, booked one day ahead',
-    included: false,
     price: 85,
   },
   {
     name: 'Massage',
     description: 'A one-hour massage on the garden terrace. The price is per person.',
     schedule: 'Every day, 10:00 AM to 6:00 PM',
-    included: false,
     price: 70,
   },
 ]
@@ -268,7 +277,8 @@ export const hotel: Content<Hotel> = {
     },
     {
       question: 'Is breakfast included?',
-      answer: 'Yes, in the price of every room. Its hours are in our services.',
+      answer:
+        'It depends on the room: each one says which services its price includes. In the others you can add it: see Breakfast in our services.',
     },
     {
       question: 'Do prices change with the season?',

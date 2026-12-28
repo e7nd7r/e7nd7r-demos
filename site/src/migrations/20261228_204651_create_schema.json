@@ -256,6 +256,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "services_id": {
+          "name": "services_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -318,6 +324,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "rooms_rels_services_id_idx": {
+          "name": "rooms_rels_services_id_idx",
+          "columns": [
+            {
+              "expression": "services_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -340,6 +361,19 @@
           "tableTo": "media",
           "columnsFrom": [
             "media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "rooms_rels_services_fk": {
+          "name": "rooms_rels_services_fk",
+          "tableFrom": "rooms_rels",
+          "tableTo": "services",
+          "columnsFrom": [
+            "services_id"
           ],
           "columnsTo": [
             "id"
@@ -626,18 +660,11 @@
           "primaryKey": false,
           "notNull": false
         },
-        "included": {
-          "name": "included",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "price": {
           "name": "price",
           "type": "numeric",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "updated_at": {
           "name": "updated_at",
@@ -2220,6 +2247,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "d92bab72-ad3e-42a1-a6b8-a35f874e0e6c",
+  "id": "c6237272-f2b9-492b-b6a6-b51be79b7169",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

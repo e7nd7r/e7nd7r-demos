@@ -161,6 +161,10 @@ export interface Room {
     photos?: (number | Media)[] | null;
     id?: string | null;
   }[];
+  /**
+   * The services that the room's price includes
+   */
+  includedServices?: (number | Service)[] | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -185,6 +189,23 @@ export interface Media {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "services".
+ */
+export interface Service {
+  id: number;
+  name: string;
+  description: string;
+  photos?: (number | Media)[] | null;
+  schedule?: string | null;
+  /**
+   * US dollars, in a room that does not include it
+   */
+  price: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "places".
  */
 export interface Place {
@@ -198,27 +219,6 @@ export interface Place {
   travelTime: string;
   schedule?: string | null;
   website?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "services".
- */
-export interface Service {
-  id: number;
-  name: string;
-  description: string;
-  photos?: (number | Media)[] | null;
-  schedule?: string | null;
-  /**
-   * Whether the room's price includes it
-   */
-  included: boolean;
-  /**
-   * US dollars
-   */
-  price?: number | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -357,6 +357,7 @@ export interface RoomsSelect<T extends boolean = true> {
         photos?: T;
         id?: T;
       };
+  includedServices?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -386,7 +387,6 @@ export interface ServicesSelect<T extends boolean = true> {
   description?: T;
   photos?: T;
   schedule?: T;
-  included?: T;
   price?: T;
   updatedAt?: T;
   createdAt?: T;

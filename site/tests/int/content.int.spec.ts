@@ -69,17 +69,28 @@ describe('a newly set up site', () => {
     }
   })
 
-  it('has four services, with a price only when the room does not include them', async () => {
+  it('has rooms that include different services, and breakfast only in some', async () => {
+    const { docs: rooms } = await payload.find({ collection: 'rooms', pagination: false })
+    const included = rooms.map(({ includedServices }) =>
+      (includedServices ?? []).map((service) => (service as Service).name).sort(),
+    )
+
+    for (const names of included) {
+      expect(names.length).toBeGreaterThan(0)
+    }
+    expect(new Set(included.map((names) => names.join())).size).toBe(rooms.length)
+    const withBreakfast = included.filter((names) => names.includes('Breakfast'))
+    expect(withBreakfast.length).toBeGreaterThan(0)
+    expect(withBreakfast.length).toBeLessThan(rooms.length)
+  })
+
+  it('has four services, each with its price', async () => {
     const { docs: services } = await payload.find({ collection: 'services', pagination: false })
 
     expect(services).toHaveLength(4)
     for (const service of services) {
       expect(service).toMatchObject({ name: text, description: text })
-      if (service.included) {
-        expect(service.price ?? null).toBeNull()
-      } else {
-        expectWholeNumberAboveZero(service.price)
-      }
+      expectWholeNumberAboveZero(service.price)
     }
   })
 
@@ -114,10 +125,10 @@ describe('a newly set up site', () => {
 })
 
 describe('the content form', () => {
-  // Rejected records are never saved, and a saved one is deleted, so the content stays as it was.
-  const service = { name: 'Test', description: 'Test', included: false }
+  // Rejected records are never saved, and a changed one is restored, so the content stays as it was.
+  const service = { name: 'Test', description: 'Test' }
 
-  it('asks for the price of a service that is not included', async () => {
+  it('asks for the price of every service', async () => {
     await expect(
       payload.create({ collection: 'services', data: service as Service }),
     ).rejects.toMatchObject({ data: { errors: [{ path: 'price' }] } })
@@ -129,17 +140,19 @@ describe('the content form', () => {
     ).rejects.toMatchObject({ data: { errors: [{ path: 'price' }] } })
   })
 
-  it('clears the price of a service that becomes included', async () => {
-    const { id } = await payload.create({
-      collection: 'services',
-      data: { ...service, price: 10 } as Service,
-    })
+  it('lets a room include several services, or none', async () => {
+    const { docs: services } = await payload.find({ collection: 'services', depth: 0 })
+    const { docs: rooms } = await payload.find({ collection: 'rooms', depth: 0, limit: 1 })
+    const [{ id, includedServices: original }] = rooms
+    const several = services.slice(0, 2).map((service) => service.id)
+    const save = (includedServices: Room['includedServices']) =>
+      payload.update({ collection: 'rooms', id, data: { includedServices }, depth: 0 })
+
     try {
-      const data = { included: true }
-      const updated = await payload.update({ collection: 'services', id, data })
-      expect(updated.price).toBeNull()
+      expect((await save(several)).includedServices).toEqual(several)
+      expect((await save([])).includedServices).toEqual([])
     } finally {
-      await payload.delete({ collection: 'services', id })
+      await save(original)
     }
   })
 
