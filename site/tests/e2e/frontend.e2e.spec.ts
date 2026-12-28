@@ -21,15 +21,25 @@ test.beforeAll(async () => {
 })
 
 const dollars = (amount: number) => new RegExp(`\\$${amount}(?!\\d)`)
+const dollarsPerNight = (amount: number) =>
+  new RegExp(`\\$${amount}(?!\\d)[^$\\d]{0,20}\\bnight\\b`, 'i')
 const people = (count: number) => new RegExp(`\\b${count} (people|person)\\b`)
 const addresses = () => ['/', '/rooms', ...rooms.map(({ slug }) => `/rooms/${slug}`), '/nearby']
 
 /** The part of the page that has this heading. */
 const region = (page: Page, name: string) => page.getByRole('region', { name, exact: true })
 
-/** The block that describes one room, place or service. */
-const entry = (within: Page | Locator, name: string) =>
-  within.getByRole('article').filter({ has: within.getByRole('heading', { name, exact: true }) })
+/** The block that describes one room, place or service, in the whole page or in a part of it. */
+const entry = (page: Page, name: string, within: Page | Locator = page) =>
+  within.getByRole('article').filter({
+    // Playwright searches for this from inside each article, so it can't start from `within`,
+    // which is outside them.
+    has: page.getByRole('heading', { name, exact: true }),
+  })
+
+/** Reads the text as it is laid out: otherwise "Suite" above "4 people" is read as "Suite4 people". */
+const expectNumber = (within: Locator, pattern: RegExp) =>
+  expect(within).toContainText(pattern, { useInnerText: true })
 
 async function expectLoadedPhotos(
   within: Page | Locator,
@@ -79,9 +89,9 @@ test('the homepage shows every service with its price', async ({ page }) => {
   await page.goto(site)
 
   for (const service of services) {
-    const block = entry(region(page, 'Services'), service.name)
+    const block = entry(page, service.name, region(page, 'Services'))
     await expect(block).toContainText(service.description)
-    await expect(block).toContainText(dollars(service.price))
+    await expectNumber(block, dollars(service.price))
     if (service.schedule) await expect(block).toContainText(service.schedule)
     await expectLoadedPhotos(block, service.photos)
   }
@@ -113,8 +123,8 @@ test('the list of rooms shows each one with its photo, capacity and price', asyn
 
   for (const room of rooms) {
     const block = entry(page, room.name)
-    await expect(block).toContainText(people(room.capacity))
-    await expect(block).toContainText(dollars(room.pricePerNight))
+    await expectNumber(block, people(room.capacity))
+    await expectNumber(block, dollarsPerNight(room.pricePerNight))
     await expectLoadedPhotos(block, room.photos.slice(0, 1))
   }
 })
@@ -126,17 +136,19 @@ test("a room's page shows its photos, capacity, price and everything else about 
     await page.goto(`${site}/rooms/${room.slug}`)
     const main = page.getByRole('main')
 
-    await expect(main).toContainText(people(room.capacity))
-    await expect(main).toContainText(dollars(room.pricePerNight))
+    await expectNumber(main, people(room.capacity))
+    await expectNumber(main, dollarsPerNight(room.pricePerNight))
     for (const text of [room.type, room.description, room.beds, room.roomNumbers]) {
       if (text) await expect(main).toContainText(text)
     }
-    await expect(main).toContainText(new RegExp(`\\b${room.quantity} rooms?\\b`))
+    await expectNumber(main, new RegExp(`\\b${room.quantity} rooms?\\b`))
     await expectLoadedPhotos(main, room.photos)
+    // Looked up in their own part, because an amenity can share a photo with the room.
+    const amenities = region(page, 'Amenities')
     for (const amenity of room.amenities) {
-      await expect(main).toContainText(amenity.name)
-      if (amenity.description) await expect(main).toContainText(amenity.description)
-      await expectLoadedPhotos(main, amenity.photos)
+      await expect(amenities).toContainText(amenity.name)
+      if (amenity.description) await expect(amenities).toContainText(amenity.description)
+      await expectLoadedPhotos(amenities, amenity.photos)
     }
   }
 })
@@ -152,11 +164,11 @@ test("a room's page separates the services it includes from those that cost extr
 
     for (const service of services) {
       const isIncluded = includedIds.includes(service.id)
-      const block = entry(isIncluded ? included : others, service.name)
+      const block = entry(page, service.name, isIncluded ? included : others)
       await expect(block, `${room.name}: ${service.name}`).toBeVisible()
-      await expect(entry(isIncluded ? others : included, service.name)).toHaveCount(0)
+      await expect(entry(page, service.name, isIncluded ? others : included)).toHaveCount(0)
       if (isIncluded) await expect(block).not.toContainText('$')
-      else await expect(block).toContainText(dollars(service.price))
+      else await expectNumber(block, dollars(service.price))
     }
   }
 })
@@ -166,7 +178,7 @@ test('the nearby page groups places by category, with a map and any website', as
   const categories = { beach: 'Beaches', restaurant: 'Restaurants', activity: 'Activities' }
 
   for (const place of places) {
-    const block = entry(region(page, categories[place.category]), place.name)
+    const block = entry(page, place.name, region(page, categories[place.category]))
     await expect(block).toContainText(place.description)
     await expect(block).toContainText(place.travelTime)
     if (place.schedule) await expect(block).toContainText(place.schedule)

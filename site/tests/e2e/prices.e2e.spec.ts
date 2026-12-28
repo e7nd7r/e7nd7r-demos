@@ -15,7 +15,10 @@ async function changePrice(page: Page, address: string, field: string, price: nu
 
 async function expectOnPage(page: Page, address: string, price: number) {
   await page.goto(`${site}${address}`)
-  await expect(page.getByRole('main'), address).toContainText(new RegExp(`\\$${price}(?!\\d)`))
+  // The text as it is laid out: otherwise "$120" above "4 rooms" is read as "$1204 rooms".
+  await expect(page.getByRole('main'), address).toContainText(new RegExp(`\\$${price}(?!\\d)`), {
+    useInnerText: true,
+  })
 }
 
 test.beforeEach(async ({ page }) => {
