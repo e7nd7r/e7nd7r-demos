@@ -260,7 +260,7 @@ export const hotel: Content<Hotel> = {
     {
       question: 'How do I get to the hotel from the airport?',
       answer:
-        'Puerto Vallarta airport is about an hour away by car. We can pick you up for 85 US dollars per trip, for up to four people, or you can take a taxi or the bus to Sayulita.',
+        'Puerto Vallarta airport is about an hour away by car. We can pick you up: see Airport transfer in our services. You can also take a taxi or the bus to Sayulita.',
     },
     {
       question: 'Is there parking?',
@@ -268,7 +268,7 @@ export const hotel: Content<Hotel> = {
     },
     {
       question: 'Is breakfast included?',
-      answer: 'Yes, in the price of every room. It is served from 7:30 AM to 10:30 AM.',
+      answer: 'Yes, in the price of every room. Its hours are in our services.',
     },
     {
       question: 'Do prices change with the season?',
