@@ -33,5 +33,12 @@ export const Rooms: CollectionConfig = {
         photos({ required: false }),
       ],
     },
+    {
+      name: 'includedServices',
+      type: 'relationship',
+      relationTo: 'services',
+      hasMany: true,
+      admin: { description: "The services that the room's price includes" },
+    },
   ],
 }

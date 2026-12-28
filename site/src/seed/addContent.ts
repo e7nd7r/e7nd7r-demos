@@ -2,6 +2,8 @@ import type { Payload, PayloadRequest } from 'payload'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+import type { Service } from '@/payload-types'
+
 import {
   hotel,
   photoDescriptions,
@@ -33,15 +35,22 @@ export async function addContent(payload: Payload, req: PayloadRequest): Promise
     photos: record.photos?.map((name) => ids[name]) ?? [],
   })
 
+  // Before the rooms, which refer to them.
+  const serviceIds = new Map<string, Service['id']>()
+  for (const service of services) {
+    const { id } = await payload.create({ collection: 'services', data: withIds(service), req })
+    serviceIds.set(service.name, id)
+  }
   for (const room of rooms) {
-    const data = { ...withIds(room), amenities: room.amenities.map(withIds) }
+    const data = {
+      ...withIds(room),
+      amenities: room.amenities.map(withIds),
+      includedServices: room.includedServices.map((name) => serviceIds.get(name)!),
+    }
     await payload.create({ collection: 'rooms', data, req })
   }
   for (const place of places) {
     await payload.create({ collection: 'places', data: withIds(place), req })
-  }
-  for (const service of services) {
-    await payload.create({ collection: 'services', data: withIds(service), req })
   }
   await payload.updateGlobal({ slug: 'hotel', data: withIds(hotel), req })
 }
