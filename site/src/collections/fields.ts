@@ -1,7 +1,10 @@
 import type { Field, NumberField, UploadField } from 'payload'
 import { number } from 'payload/shared'
 
-export const wholeNumber = (name: string, options: Pick<NumberField, 'admin' | 'hooks'> = {}): Field => ({
+export const wholeNumber = (
+  name: string,
+  options: Pick<NumberField, 'admin' | 'hooks'> = {},
+): Field => ({
   name,
   type: 'number',
   required: true,
