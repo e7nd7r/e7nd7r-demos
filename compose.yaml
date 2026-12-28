@@ -1,0 +1,39 @@
+name: e7nd7r-demos
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: site
+      POSTGRES_PASSWORD: site
+      POSTGRES_DB: site
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # Over TCP, because the temporary server of the first start listens only on the socket.
+      test: pg_isready -h 127.0.0.1 -U site
+      interval: 2s
+      retries: 15
+
+  site:
+    build: site
+    env_file: site/.env.example
+    environment:
+      DATABASE_URL: postgresql://site:site@db:5432/site
+    ports:
+      - '127.0.0.1:${SITE_PORT:-3000}:3000'
+    volumes:
+      - media:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:3000
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:
+  media:
