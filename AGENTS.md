@@ -55,7 +55,18 @@ docker compose up -d --wait --build
 docker compose down
 ```
 
-After changing a collection or a global: `pnpm generate:types` and `pnpm payload migrate:create <name>`.
+After changing a collection or a global: `pnpm generate:types`, and create the first migration again instead of adding another, because the one that adds the content must stay the last:
+
+1. In `src/migrations/`, delete `*_create_schema.ts` and `*_create_schema.json`.
+2. `pnpm payload migrate:create create_schema`.
+3. Give the two new files the old name, and make `index.ts` match, with the content last.
+
+A database made before that change has to be created again, which deletes what was edited in it. The photos go with it:
+
+```
+docker compose down --volumes
+rm -rf site/media
+```
 
 ## A throwaway copy
 
