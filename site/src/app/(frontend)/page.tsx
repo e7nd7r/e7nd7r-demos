@@ -1,59 +1,46 @@
-import { headers as getHeaders } from 'next/headers.js'
-import Image from 'next/image'
-import { getPayload } from 'payload'
-import React from 'react'
-import { fileURLToPath } from 'url'
-
-import config from '@/payload.config'
-import './styles.css'
+import { Photos, PricedService, Section } from './components'
+import { getHotel, getServices } from './content'
 
 export default async function HomePage() {
-  const headers = await getHeaders()
-  const payloadConfig = await config
-  const payload = await getPayload({ config: payloadConfig })
-  const { user } = await payload.auth({ headers })
-
-  const fileURL = `vscode://file/${fileURLToPath(import.meta.url)}`
+  const [hotel, services] = await Promise.all([getHotel(), getServices()])
 
   return (
-    <div className="home">
-      <div className="content">
-        <picture>
-          <source srcSet="https://raw.githubusercontent.com/payloadcms/payload/3.x/packages/ui/src/assets/payload-favicon.svg" />
-          <Image
-            alt="Payload Logo"
-            height={65}
-            src="https://raw.githubusercontent.com/payloadcms/payload/3.x/packages/ui/src/assets/payload-favicon.svg"
-            width={65}
-          />
-        </picture>
-        {!user && <h1>Welcome to your new project.</h1>}
-        {user && <h1>Welcome back, {user.email}</h1>}
-        <div className="links">
-          <a
-            className="admin"
-            href={payloadConfig.routes.admin}
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Go to admin panel
-          </a>
-          <a
-            className="docs"
-            href="https://payloadcms.com/docs"
-            rel="noopener noreferrer"
-            target="_blank"
-          >
-            Documentation
-          </a>
+    <>
+      <h1>{hotel.name}</h1>
+      <p>{hotel.description}</p>
+      <Photos photos={hotel.photos} />
+
+      <Section title="Services">
+        <div className="cards">
+          {services.map((service) => (
+            <PricedService key={service.id} service={service} />
+          ))}
         </div>
-      </div>
-      <div className="footer">
-        <p>Update this page by editing</p>
-        <a className="codeLink" href={fileURL}>
-          <code>app/(frontend)/page.tsx</code>
-        </a>
-      </div>
-    </div>
+      </Section>
+
+      <Section title="Policies">
+        <dl>
+          <dt>Check-in</dt>
+          <dd>{hotel.checkIn}</dd>
+          <dt>Check-out</dt>
+          <dd>{hotel.checkOut}</dd>
+          <dt>Cancellation</dt>
+          <dd>{hotel.cancellationPolicy}</dd>
+          <dt>Pets</dt>
+          <dd>{hotel.petPolicy}</dd>
+          <dt>Children</dt>
+          <dd>{hotel.childrenPolicy}</dd>
+        </dl>
+      </Section>
+
+      <Section title="Frequent questions">
+        {hotel.faqs.map(({ id, question, answer }) => (
+          <div key={id}>
+            <h3>{question}</h3>
+            <p>{answer}</p>
+          </div>
+        ))}
+      </Section>
+    </>
   )
 }
