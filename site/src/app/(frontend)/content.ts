@@ -17,9 +17,8 @@ export async function getRooms() {
 }
 
 export const getRoom = cache(async (slug: string) => {
-  const payload = await getPayload({ config })
-  const where = { slug: { equals: slug } }
-  return (await payload.find({ collection: 'rooms', where, ...all })).docs.at(0)
+  // Next gives the slug encoded, as it is in the address. Decoding it would fail for some addresses.
+  return (await getRooms()).find((room) => encodeURIComponent(room.slug) === slug)
 })
 
 export async function getServices() {
