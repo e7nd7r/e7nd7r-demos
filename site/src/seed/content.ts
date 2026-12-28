@@ -79,7 +79,7 @@ export const rooms: Content<Room>[] = [
     slug: 'ocean-suite',
     type: 'Suite',
     description:
-      'Our largest room, on the top floor, with a king bed, a sofa bed, and a balcony that faces the sea.',
+      'A suite on the top floor, with a king bed, a sofa bed, and a balcony that faces the sea.',
     pricePerNight: 240,
     capacity: 4,
     beds: '1 king and 1 sofa bed',
