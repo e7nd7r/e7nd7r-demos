@@ -10,7 +10,7 @@ export const photoDescriptions = {
   courtyard: 'Potted plants against a coral wall with a yellow shutter',
   'cove-and-jungle': 'Green jungle meeting a small sandy cove, seen from above',
   'family-loft': 'Wood-panelled loft with two beds, a desk and an arched window',
-  garden: 'Tropical garden with a stone fountain beside a terracotta walkway',
+  garden: 'Garden with a hammock and a white bench under hanging plants',
   'garden-room': 'Bedroom with a low wooden bed and glass doors to a private garden',
   'jungle-path': 'Dirt path through a shady tropical forest',
   'palms-over-the-sea': 'Calm sea framed by palm trees',
