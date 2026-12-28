@@ -114,7 +114,7 @@ describe('a newly set up site', () => {
 })
 
 describe('the content form', () => {
-  // The rejected records are never saved, so these leave the content as it was.
+  // Rejected records are never saved, and a saved one is deleted, so the content stays as it was.
   const service = { name: 'Test', description: 'Test', included: false }
 
   it('asks for the price of a service that is not included', async () => {
@@ -127,6 +127,20 @@ describe('the content form', () => {
     await expect(
       payload.create({ collection: 'services', data: { ...service, price: 10.5 } as Service }),
     ).rejects.toMatchObject({ data: { errors: [{ path: 'price' }] } })
+  })
+
+  it('clears the price of a service that becomes included', async () => {
+    const { id } = await payload.create({
+      collection: 'services',
+      data: { ...service, price: 10 } as Service,
+    })
+    try {
+      const data = { included: true }
+      const updated = await payload.update({ collection: 'services', id, data })
+      expect(updated.price).toBeNull()
+    } finally {
+      await payload.delete({ collection: 'services', id })
+    }
   })
 
   it('accepts only whole dollars as the price of a room', async () => {
