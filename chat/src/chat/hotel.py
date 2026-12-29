@@ -21,7 +21,7 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                 input=NoInput,
                 run=lambda _: payload.read(
                     "globals/hotel",
-                    *("name", "description", "address", "phone", "email", "checkIn", "checkOut"),
+                    ["name", "description", "address", "phone", "email", "checkIn", "checkOut"],
                 ),
             ),
             Action(
@@ -29,7 +29,7 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                 description="The hotel's rules about cancellations, pets and children.",
                 input=NoInput,
                 run=lambda _: payload.read(
-                    "globals/hotel", "cancellationPolicy", "petPolicy", "childrenPolicy"
+                    "globals/hotel", ["cancellationPolicy", "petPolicy", "childrenPolicy"]
                 ),
             ),
             Action(
@@ -38,7 +38,7 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                 "parking, Wi-Fi, luggage and prices, among others.",
                 input=NoInput,
                 run=lambda _: payload.read(
-                    "globals/hotel", "faqs.question", "faqs.answer", output="faqs"
+                    "globals/hotel", ["faqs.question", "faqs.answer"], output="faqs"
                 ),
             ),
             Action(
@@ -48,7 +48,7 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                 input=NoInput,
                 run=lambda _: payload.read(
                     "services?pagination=false",
-                    *("name", "description", "schedule", "price"),
+                    ["name", "description", "schedule", "price"],
                     output="docs",
                 ),
             ),
@@ -60,9 +60,19 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                 input=NoInput,
                 run=lambda _: payload.read(
                     "rooms?pagination=false&populate[services][name]=true",
-                    *("slug", "name", "type", "description", "beds"),
-                    *("amenities.name", "amenities.description", "includedServices"),
-                    *("capacity", "quantity", "pricePerNight"),
+                    [
+                        "slug",
+                        "name",
+                        "type",
+                        "description",
+                        "beds",
+                        "amenities.name",
+                        "amenities.description",
+                        "includedServices",
+                        "capacity",
+                        "quantity",
+                        "pricePerNight",
+                    ],
                     output="docs",
                 ),
             ),
@@ -73,7 +83,7 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                 input=NoInput,
                 run=lambda _: payload.read(
                     "places?pagination=false",
-                    *("name", "description", "category", "travelTime", "schedule", "website"),
+                    ["name", "description", "category", "travelTime", "schedule", "website"],
                     output="docs",
                 ),
             ),

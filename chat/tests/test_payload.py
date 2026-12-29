@@ -65,7 +65,7 @@ async def test_fails_without_showing_the_key(
     server.status, server.answer = status, answer
 
     with pytest.raises(ActionFailed, match="could not be read") as error:
-        await Payload(server.url, KEY).read("rooms", "name", output="docs")
+        await Payload(server.url, KEY).read("rooms", ["name"], output="docs")
 
     # Only one request, because another address would receive the key.
     [request] = server.received
@@ -78,4 +78,4 @@ async def test_fails_without_showing_the_key(
 
 async def test_fails_when_nothing_listens() -> None:
     with pytest.raises(ActionFailed, match="could not be read"):
-        await Payload("http://127.0.0.1:9", KEY).read("rooms")
+        await Payload("http://127.0.0.1:9", KEY).read("rooms", ["name"])

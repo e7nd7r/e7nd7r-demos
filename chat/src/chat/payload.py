@@ -10,7 +10,7 @@ class Payload:
         # Only in a header, because addresses are logged.
         self._headers = {"Authorization": f"apiClients API-Key {key}"}
 
-    async def read(self, path: str, *fields: str, output: str | None = None) -> JsonValue:
+    async def read(self, path: str, fields: list[str], output: str | None = None) -> JsonValue:
         """Gives those fields of each record: the whole answer, or only its part `output`.
 
         Payload ignores a misspelled field without an error.
