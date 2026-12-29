@@ -47,7 +47,10 @@ forbidden_modules = ["fastapi", "httpx"]
 allowed_imports = ["chat.main -> fastapi"]
 
 [[tool.importlinter.contracts]]
-name = "Nothing imports the file that connects everything"
-type = "protected"
-protected_modules = ["chat.main"]
-allowed_importers = []
+name = "The service imports no adapter and no endpoint"
+type = "layers"
+containers = ["chat"]
+layers = ["main", "(api) : (payload) : (postgres)", "(service)"]
+# A new file beside these fails the check until it is given a layer or left out here.
+exhaustive = true
+exhaustive_ignores = ["config", "model"]
