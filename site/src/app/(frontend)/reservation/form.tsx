@@ -60,15 +60,18 @@ export function ReservationForm({ rooms }: { rooms: RoomChoice[] }) {
         Number of people
         <input name="people" type="number" min={1} required />
       </label>
-      <label htmlFor="room">Room type</label>
-      <select id="room" name="room" required defaultValue="">
-        <option value="">Choose a room</option>
-        {rooms.map(({ id, name }) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
+      {/* Not inside its label, which would add the chosen room to the field's name. */}
+      <div>
+        <label htmlFor="room">Room type</label>
+        <select id="room" name="room" required defaultValue="">
+          <option value="">Choose a room</option>
+          {rooms.map(({ id, name }) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </div>
       {/* Disabled until then, so that the browser can't send the form by itself. */}
       <button disabled={!ready}>Send</button>
       <div role="status">
