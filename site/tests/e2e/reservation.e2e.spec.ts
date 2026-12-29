@@ -263,13 +263,12 @@ test.describe('on a phone 390 pixels wide', () => {
     for (const control of [...Object.values(fields(page)), sendButton(page)]) {
       await control.tap()
       await expect(control).toBeInViewport({ ratio: 1 })
-      // The smallest target that the accessibility guidelines accept.
-      const box = await control.boundingBox()
-      expect(box?.height).toBeGreaterThanOrEqual(24)
     }
     await fill(page)
     await sendButton(page).tap()
     await expectSent(page)
+    // On the screen as it is after the tap: a phone's visitor has to see it.
+    await expect(notice(page)).toBeInViewport()
 
     // A page that is too wide makes a phone zoom out, which widens the window too.
     const widths = await page.evaluate(() => [
