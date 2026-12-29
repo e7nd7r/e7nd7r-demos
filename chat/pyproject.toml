@@ -38,10 +38,10 @@ include_external_packages = true
 name = "The service imports no adapter and no endpoint"
 type = "layers"
 containers = ["chat"]
-layers = ["main", "(api) : builder", "rest : (postgres)", "service"]
+layers = ["main", "(api) | hotel", "payload : (postgres)", "service"]
 # A new file beside these fails the check until it is given a layer or left out here.
 exhaustive = true
-exhaustive_ignores = ["config", "model"]
+exhaustive_ignores = ["model"]
 
 [[tool.importlinter.contracts]]
 name = "Only the endpoints and the adapters import the libraries that reach outside"
@@ -51,7 +51,7 @@ forbidden_modules = ["fastapi", "httpx", "psycopg"]
 allowed_imports = [
   "chat.main -> fastapi",
   "chat.api -> fastapi",
-  "chat.rest -> httpx",
+  "chat.payload -> httpx",
   "chat.postgres -> psycopg",
 ]
 

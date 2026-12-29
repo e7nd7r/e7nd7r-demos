@@ -1,9 +1,7 @@
 import os
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from small_server import SmallServer
 
 CHAT = Path(__file__).parents[1]
 
@@ -13,21 +11,9 @@ def example_values(folder: Path) -> dict[str, str]:
     return dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
 
 
-@pytest.fixture(autouse=True)
-def environment(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    """The example values. PAYLOAD_URL can be set to the address where the site is running."""
-    values = example_values(CHAT)
-    values["PAYLOAD_URL"] = os.environ.get("PAYLOAD_URL", values["PAYLOAD_URL"])
-    for name, value in values.items():
-        monkeypatch.setenv(name, value)
-    monkeypatch.chdir(CHAT)
-    return values
-
-
-@pytest.fixture
-def server() -> Iterator[SmallServer]:
-    with SmallServer() as server:
-        yield server
+# Before any test imports the server, which reads them. PAYLOAD_URL can be set to the address where
+# the site is running.
+os.environ |= example_values(CHAT) | os.environ
 
 
 @pytest.fixture

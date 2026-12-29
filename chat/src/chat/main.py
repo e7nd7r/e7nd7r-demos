@@ -1,23 +1,12 @@
 import os
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-from pathlib import Path
 
 from fastapi import FastAPI
 
-from chat.builder import build_actions
-from chat.config import load_configuration
+from chat.hotel import hotel_agent
+from chat.payload import Payload
 
-
-@asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Stops the server from starting with a wrong configuration."""
-    configuration = load_configuration(Path(os.environ["CHAT_CONFIGURATION"]))
-    build_actions(configuration, os.environ)
-    yield
-
-
-app = FastAPI(lifespan=lifespan)
+agent = hotel_agent(Payload(os.environ["PAYLOAD_URL"], os.environ["CHAT_API_KEY"]))
+app = FastAPI()
 
 
 @app.get("/health")

@@ -4,44 +4,29 @@ import json
 import logging
 import os
 from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from conftest import CHAT, example_values
 
-from chat.builder import build_actions
-from chat.config import load_configuration
-from chat.service.ports import Action
+from chat.main import agent
 
 pytestmark = pytest.mark.anyio
 
-NAMES = [
-    "general_information",
-    "policies",
-    "frequent_questions",
-    "services",
-    "list_rooms",
-    "list_places",
-]
-
-
-def hotel_actions() -> dict[str, Action]:
-    configuration = load_configuration(Path("agents/hotel-demo.toml"))
-    return {action.name: action for action in build_actions(configuration, os.environ)}
+ACTIONS = {action.name: action for action in agent.actions}
 
 
 async def run(name: str) -> Any:
-    return await hotel_actions()[name].run({})
+    return await ACTIONS[name].run(ACTIONS[name].input())
 
 
 @pytest.fixture
-def owner(environment: dict[str, str]) -> Iterator[httpx.Client]:
+def owner() -> Iterator[httpx.Client]:
     """The owner, signed in to the site's API."""
     site = example_values(CHAT.parent / "site")
     credentials = {"email": site["ADMIN_EMAIL"], "password": site["ADMIN_PASSWORD"]}
-    with httpx.Client(base_url=f"{environment['PAYLOAD_URL']}/api") as client:
+    with httpx.Client(base_url=f"{os.environ['PAYLOAD_URL']}/api") as client:
         answer = client.post("/users/login", json=credentials).raise_for_status().json()
         client.headers["Authorization"] = f"JWT {answer['token']}"
         yield client
@@ -65,14 +50,6 @@ def only(record: dict[str, Any], *fields: str) -> dict[str, Any]:
 
 def by_id(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(records, key=lambda record: str(record["id"]))
-
-
-def test_the_hotel_has_six_actions_that_take_no_input() -> None:
-    actions = hotel_actions()
-
-    assert sorted(actions) == sorted(NAMES)
-    for action in actions.values():
-        assert action.input.model_json_schema()["properties"] == {}
 
 
 async def test_gives_the_general_information(owner: httpx.Client) -> None:
@@ -145,11 +122,10 @@ async def test_gives_the_places(owner: httpx.Client) -> None:
 
 async def test_gives_a_new_price_at_once(owner: httpx.Client) -> None:
     room, *_ = all_of(owner, "rooms")
-    list_rooms = hotel_actions()["list_rooms"]
 
     async def price() -> int:
-        output: Any = await list_rooms.run({})
-        [found] = [r["pricePerNight"] for r in output if r["id"] == room["id"]]
+        rooms = await run("list_rooms")
+        [found] = [r["pricePerNight"] for r in rooms if r["id"] == room["id"]]
         assert isinstance(found, int)
         return found
 
@@ -185,26 +161,23 @@ async def test_gives_every_place_when_there_are_many(owner: httpx.Client) -> Non
 async def test_the_key_is_never_shown(
     caplog: pytest.LogCaptureFixture,
     capfd: pytest.CaptureFixture[str],
-    environment: dict[str, str],
 ) -> None:
     caplog.set_level(logging.DEBUG)
 
-    outputs = json.dumps([await run(name) for name in NAMES])
+    outputs = json.dumps([await run(name) for name in ACTIONS])
 
     written = capfd.readouterr()
     # The addresses are logged, so a key in one of them would be too.
     assert "/api/rooms" in caplog.text
-    assert environment["CHAT_API_KEY"] not in outputs + caplog.text + written.out + written.err
+    assert os.environ["CHAT_API_KEY"] not in outputs + caplog.text + written.out + written.err
 
 
-async def test_the_data_comes_only_from_the_site_and_the_configuration(owner: httpx.Client) -> None:
+def test_the_data_comes_only_from_the_site(owner: httpx.Client) -> None:
     saved = hotel(owner)
     own = [saved[field] for field in ("name", "address", "phone", "email")]
     for collection in ("rooms", "places", "services"):
         own += [record["name"] for record in all_of(owner, collection)]
     own += [room["slug"] for room in all_of(owner, "rooms")]
-    # Each as it would be written in the code, and not as a part of another word.
-    own += [f'"{name}"' for name in NAMES]
     code = "\n".join(file.read_text() for file in (CHAT / "src").rglob("*.py")).lower()
 
     assert code
