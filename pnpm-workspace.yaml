@@ -1,3 +1,6 @@
+packages:
+  - site
+  - chat-window
 # Packages that may run their install scripts.
 allowBuilds:
   esbuild: true

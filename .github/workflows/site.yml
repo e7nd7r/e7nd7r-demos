@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: 24.24.0
           cache: pnpm
-          cache-dependency-path: site/pnpm-lock.yaml
+          cache-dependency-path: pnpm-lock.yaml
       - run: cp .env.example .env
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
