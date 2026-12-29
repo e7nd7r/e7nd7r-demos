@@ -11,7 +11,6 @@ class NoInput(BaseModel):
 
 
 def hotel_agent(payload: Payload) -> AgentDefinition:
-    # Payload gives ten records at a time unless `pagination` is off.
     return AgentDefinition(
         actions=[
             Action(
@@ -47,6 +46,7 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                 "price in US dollars, which is for a room that does not include it.",
                 input=NoInput,
                 run=lambda _: payload.read(
+                    # Payload gives ten records at a time unless `pagination` is off.
                     "services?pagination=false",
                     ["name", "description", "schedule", "price"],
                     output="docs",
