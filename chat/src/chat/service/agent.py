@@ -1,0 +1,106 @@
+"""The loop of the model and its actions."""
+
+import json
+from collections.abc import AsyncIterator
+from typing import Any
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    AnyMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage,
+)
+from langchain_core.tools import BaseTool, StructuredTool
+from langgraph.graph import START, MessagesState, StateGraph
+from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt.tool_node import ToolInvocationError
+
+from chat.service.ports import (
+    Action,
+    ActionCall,
+    ActionFailed,
+    ActionResult,
+    Answer,
+    Message,
+    Question,
+)
+
+
+class Agent:
+    def __init__(self, model: BaseChatModel, instructions: str, actions: list[Action[Any]]) -> None:
+        tools = [_tool(action) for action in actions]
+        model_with_tools = model.bind_tools(tools)
+
+        async def call_model(state: MessagesState) -> dict[str, list[AIMessage]]:
+            prompt = [SystemMessage(instructions), *state["messages"]]
+            return {"messages": [await model_with_tools.ainvoke(prompt)]}
+
+        graph = StateGraph(MessagesState)
+        graph.add_node("model", call_model)
+        graph.add_node("tools", ToolNode(tools, handle_tool_errors=_reason))
+        graph.add_edge(START, "model")
+        graph.add_conditional_edges("model", tools_condition)
+        graph.add_edge("tools", "model")
+        self._graph = graph.compile()
+
+    async def answer(self, conversation: list[Message]) -> AsyncIterator[str | Message]:
+        """Gives each piece of text as the model writes it, and each message once it is complete."""
+        state = MessagesState(messages=[_to_langchain(message) for message in conversation])
+        async for part in self._graph.astream(
+            state, stream_mode=["messages", "updates"], version="v2"
+        ):
+            if part["type"] == "messages":
+                chunk, _ = part["data"]
+                if isinstance(chunk, AIMessageChunk) and chunk.text:
+                    yield chunk.text
+            elif part["type"] == "updates":
+                for update in part["data"].values():
+                    for message in update["messages"]:
+                        yield _from_langchain(message)
+
+
+def _tool(action: Action[Any]) -> BaseTool:
+    async def run(**values: Any) -> str:
+        output = await action.run(action.input(**values))
+        # As text, because LangChain takes some lists of objects for parts of a message.
+        return json.dumps(output, ensure_ascii=False)
+
+    return StructuredTool.from_function(
+        coroutine=run,
+        name=action.name,
+        description=action.description,
+        args_schema=action.input,
+    )
+
+
+def _reason(error: ActionFailed | ToolInvocationError) -> str:
+    """Tells the model why an action failed. LangGraph ends the answer with any other error."""
+    return str(error)
+
+
+def _to_langchain(message: Message) -> AnyMessage:
+    match message:
+        case Answer():
+            calls = [
+                {"type": "tool_call", "id": call.id, "name": call.name, "args": call.input}
+                for call in message.calls
+            ]
+            return AIMessage(message.text, tool_calls=calls)
+        case ActionResult():
+            return ToolMessage(message.output, tool_call_id=message.call)
+        case Question():
+            return HumanMessage(f"{message.sent_at}\nPage: {message.page}\n\n{message.text}")
+
+
+def _from_langchain(message: AnyMessage) -> Message:
+    if isinstance(message, ToolMessage):
+        return ActionResult(call=message.tool_call_id, output=message.text)
+    assert isinstance(message, AIMessage)
+    calls = [
+        ActionCall(id=call["id"] or "", name=call["name"], input=call["args"])
+        for call in message.tool_calls
+    ]
+    return Answer(text=message.text, calls=calls)
