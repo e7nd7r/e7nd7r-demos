@@ -17,7 +17,6 @@ def create_app(settings: Settings, definition: AgentDefinition) -> FastAPI:
         CORSMiddleware,
         allow_origins=[definition.site],
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
     )
     app.include_router(router)
     app.state.conversations = Conversations(
