@@ -1,0 +1,8 @@
+{
+  "name": "chat-window",
+  "version": "1.0.0",
+  "description": "The chat window that the site imports",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "private": true
+}

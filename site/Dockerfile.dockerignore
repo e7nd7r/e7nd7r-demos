@@ -1,0 +1,11 @@
+*
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!site
+!chat-window
+**/.env
+**/node_modules
+site/.next
+site/media
+site/playwright-report
+site/test-results

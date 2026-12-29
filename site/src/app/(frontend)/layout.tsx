@@ -1,3 +1,4 @@
+import { ChatWindow } from 'chat-window'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -35,6 +36,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <p>{hotel.email}</p>
           <p>This is a demo: the hotel does not exist.</p>
         </footer>
+        <ChatWindow />
       </body>
     </html>
   )

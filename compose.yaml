@@ -11,6 +11,9 @@ services:
       - '127.0.0.1:${DB_PORT:-5432}:5432'
     volumes:
       - db:/var/lib/postgresql
+    configs:
+      - source: create_chat_database
+        target: /docker-entrypoint-initdb.d/create_chat_database.sql
     healthcheck:
       # Over TCP, because the temporary server of the first start listens only on the socket.
       test: pg_isready -h 127.0.0.1 -U site
@@ -18,14 +21,16 @@ services:
       retries: 15
 
   site:
-    build: site
+    build:
+      context: .
+      dockerfile: site/Dockerfile
     env_file: site/.env.example
     environment:
       DATABASE_URL: postgresql://site:site@db:5432/site
     ports:
       - '127.0.0.1:${SITE_PORT:-3000}:3000'
     volumes:
-      - media:/app/media
+      - media:/app/site/media
     depends_on:
       db:
         condition: service_healthy
@@ -33,6 +38,30 @@ services:
       test: wget -q -O /dev/null http://127.0.0.1:3000
       interval: 2s
       retries: 30
+
+  chat:
+    build: chat
+    ports:
+      - '127.0.0.1:${CHAT_PORT:-8000}:8000'
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8000/health
+      interval: 2s
+      retries: 15
+
+  # Only for `docker compose run`: the profile keeps it out of `docker compose up`.
+  dbmate:
+    image: ghcr.io/amacneil/dbmate:2.39.0
+    profiles: [tools]
+    environment:
+      DATABASE_URL: postgresql://site:site@db:5432/chat?sslmode=disable
+    depends_on:
+      db:
+        condition: service_healthy
+
+configs:
+  # Postgres runs it only when it creates the volume.
+  create_chat_database:
+    content: CREATE DATABASE chat;
 
 volumes:
   db:

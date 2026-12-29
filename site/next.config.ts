@@ -27,7 +27,8 @@ const nextConfig: NextConfig = {
     return webpackConfig
   },
   turbopack: {
-    root: path.resolve(dirname),
+    // The workspace, which holds `chat-window/` and the installed packages.
+    root: path.resolve(dirname, '..'),
   },
 }
 
