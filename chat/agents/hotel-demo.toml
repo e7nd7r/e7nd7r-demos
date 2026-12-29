@@ -1,0 +1,55 @@
+# What the chat's model can read, one document at a time. It chooses by the title and the summary.
+#
+# `source` is an address of Payload's API, and `list` the part of its answer that holds the records;
+# without it, the whole answer is one record. `fields` are those that the document shows, in order,
+# each with the words that go before it. An empty one is left out.
+
+[[documents]]
+id = "general-information"
+title = "General information"
+summary = "What the hotel is, its address, phone and e-mail, and the hours of check-in and check-out."
+source = "globals/hotel"
+
+[documents.fields]
+name = "Name"
+description = "Description"
+address = "Address"
+phone = "Phone"
+email = "E-mail"
+checkIn = "Check-in, from"
+checkOut = "Check-out, until"
+
+[[documents]]
+id = "policies"
+title = "Policies"
+summary = "The rules about cancellations, pets and children."
+source = "globals/hotel"
+
+[documents.fields]
+cancellationPolicy = "Cancellation"
+petPolicy = "Pets"
+childrenPolicy = "Children"
+
+[[documents]]
+id = "frequent-questions"
+title = "Frequent questions"
+summary = "The questions that guests ask most, with their answers."
+source = "globals/hotel"
+list = "faqs"
+
+[documents.fields]
+question = "Question"
+answer = "Answer"
+
+[[documents]]
+id = "services"
+title = "Services"
+summary = "What the hotel offers besides the rooms, with its schedule and price."
+source = "services"
+list = "docs"
+
+[documents.fields]
+name = "Service"
+description = "Description"
+schedule = "Schedule"
+price = "Price in US dollars, in a room that does not include it"
