@@ -294,14 +294,18 @@ async def test_gives_one_answer_at_a_time(browser: Browser, model: FakeModel) ->
 
     async with browser.events() as events:
         await anext(events)
-        first = await browser.ask()
-        early = await browser.ask("Hello?")
+        answers = await asyncio.gather(browser.ask(), browser.ask())
         rest.set()
         await until_the_end(events)
     await browser.ask_and_wait("And two dogs?")
 
-    assert (first, early) == (202, 409)
-    assert "Hello?" not in json.dumps(model.requests)
+    assert sorted(answers) == [202, 409]
+    # The question that was not accepted is not in the conversation.
+    assert [message["role"] for message in model.requests[-1]["messages"]] == [
+        "user",
+        "assistant",
+        "user",
+    ]
 
 
 @pytest.mark.parametrize(
