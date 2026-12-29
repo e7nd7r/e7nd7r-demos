@@ -41,21 +41,32 @@ services:
 
   chat:
     build: chat
-    env_file: chat/.env.example
+    env_file:
+      - chat/.env.example
+      # What a computer has of its own, such as the key of the model.
+      - path: chat/.env
+        required: false
     environment:
       PAYLOAD_URL: http://site:3000
+      DATABASE_URL: postgresql://site:site@db:5432/chat
     ports:
       - '127.0.0.1:${CHAT_PORT:-8000}:8000'
+    depends_on:
+      dbmate:
+        condition: service_completed_successfully
     healthcheck:
       test: wget -q -O /dev/null http://127.0.0.1:8000/health
       interval: 2s
       retries: 15
 
-  # Only for `docker compose run`: the profile keeps it out of `docker compose up`.
+  # Brings the chat's database up to date and ends.
   dbmate:
     image: ghcr.io/amacneil/dbmate:2.39.0
-    profiles: [tools]
+    command: up
+    volumes:
+      - ./chat/migrations:/db/migrations:ro
     environment:
+      DBMATE_NO_DUMP_SCHEMA: 'true'
       DATABASE_URL: postgresql://site:site@db:5432/chat?sslmode=disable
     depends_on:
       db:
