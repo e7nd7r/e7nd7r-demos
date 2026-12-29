@@ -28,7 +28,9 @@ async function read(
     headers,
   })
   expect(response.status(), address).toBe(200)
-  return (await response.json()) as { docs: ({ id: number } & Record<string, unknown>)[] }
+  return (await response.json()) as Record<string, unknown> & {
+    docs: ({ id: number } & Record<string, unknown>)[]
+  }
 }
 
 test.describe("the chat's key", () => {
@@ -74,6 +76,13 @@ test.describe("the chat's key", () => {
         expect.soft(response.status(), action).toBe(403)
       }
       expect(await read(request, asOwner, collection)).toEqual(before)
+
+      // Other tests change the rest as the owner.
+      if (collection === 'media') {
+        const data = { alt: record.alt }
+        const response = await request.patch(one, { headers: asOwner, data })
+        expect(response.status()).toBe(200)
+      }
     })
   }
 
@@ -85,6 +94,10 @@ test.describe("the chat's key", () => {
 
     expect(response.status()).toBe(403)
     expect(await read(request, asOwner, 'globals/hotel')).toEqual(before)
+
+    const data = { phone: before.phone }
+    const asBefore = await request.post(`${site}/api/globals/hotel`, { headers: asOwner, data })
+    expect(asBefore.status()).toBe(200)
   })
 
   test('is the only one that works', async ({ request }) => {

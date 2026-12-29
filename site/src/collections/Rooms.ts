@@ -1,10 +1,12 @@
 import type { CollectionConfig } from 'payload'
 
+import { changedByUsers } from './access'
 import { photos, wholeNumber } from './fields'
 
 /** One record per type of room, not per physical room. */
 export const Rooms: CollectionConfig = {
   slug: 'rooms',
+  access: changedByUsers,
   admin: { useAsTitle: 'name', defaultColumns: ['name', 'type', 'capacity', 'pricePerNight'] },
   fields: [
     { name: 'name', type: 'text', required: true },

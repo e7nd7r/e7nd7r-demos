@@ -16,13 +16,17 @@ import {
 
 const photosFolder = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'photos')
 
-/** Fills an empty site: its first user, its photos and its content. */
+/** Fills an empty site: its first user, the chat's key, its photos and its content. */
 export async function addContent(payload: Payload, req: PayloadRequest): Promise<void> {
-  const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password } = process.env
+  const { ADMIN_EMAIL: email, ADMIN_PASSWORD: password, CHAT_API_KEY: apiKey } = process.env
   if (!email || !password) {
     throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD: they are the first user of the panel.')
   }
+  if (!apiKey) {
+    throw new Error('Set CHAT_API_KEY: the chat reads the content with it.')
+  }
   await payload.create({ collection: 'users', data: { email, password }, req })
+  await payload.create({ collection: 'apiClients', data: { enableAPIKey: true, apiKey }, req })
 
   const ids = {} as PhotoIds
   for (const [name, alt] of Object.entries(photoDescriptions)) {
