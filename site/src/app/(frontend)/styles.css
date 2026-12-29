@@ -85,6 +85,26 @@ article h3 {
   margin: 12px 0 8px;
 }
 
+.reservation {
+  display: grid;
+  gap: 8px;
+  max-width: 400px;
+}
+
+.reservation label {
+  display: grid;
+}
+
+/* The page's own size of text, below which some phones zoom into a field that is tapped. */
+.reservation input,
+.reservation select,
+.reservation button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  font: inherit;
+}
+
 footer {
   margin-top: 40px;
   border-top: 1px solid #ccc;
