@@ -20,8 +20,13 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
         time_zone=ZoneInfo("America/Bahia_Banderas"),
         model=Model(
             "claude-haiku-5-5",
-            # Claude caches the prompt only when the request asks for it.
-            {"effort": "low", "model_kwargs": {"cache_control": {"type": "ephemeral"}}},
+            {
+                "effort": "low",
+                # Otherwise a summary of its thinking, which nobody reads, delays the first word.
+                "thinking": {"type": "adaptive", "display": "omitted"},
+                # Claude caches the prompt only when the request asks for it.
+                "model_kwargs": {"cache_control": {"type": "ephemeral"}},
+            },
         ),
         days_kept=30,
         site="http://localhost:3000",

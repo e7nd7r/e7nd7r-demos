@@ -151,6 +151,7 @@ async def test_the_model_gets_what_the_object_says(browser: Browser, model: Fake
     request, with_the_rooms = model.requests
     assert request["model"] == agent.model.name
     assert request["output_config"] == {"effort": "low"}
+    assert request["thinking"] == {"type": "adaptive", "display": "omitted"}
     assert request["cache_control"] == {"type": "ephemeral"}
     for text in (agent.name, agent.tone, *agent.languages):
         assert text in json.dumps(request["system"])
