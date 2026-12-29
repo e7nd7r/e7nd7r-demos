@@ -22,9 +22,10 @@ docker compose up -d --wait db
 pnpm check
 ```
 
-For the chat: format, lint, types, imports and tests.
+For the chat: format, lint, types, imports and tests. The tests ask the site at port 3000, with its content as it was created. For one at another address, set `PAYLOAD_URL`.
 
 ```
+docker compose up -d --wait --build site
 uv run ruff format --check
 uv run ruff check
 uv run mypy
@@ -61,7 +62,7 @@ pnpm dev
 The chat:
 
 ```
-uv run uvicorn chat.main:app --reload
+uv run --env-file .env.example uvicorn chat.main:app --reload
 ```
 
 As it is now, all in containers:
