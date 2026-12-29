@@ -202,6 +202,23 @@ async def test_reads_each_document(
         assert mark not in text
 
 
+async def test_leaves_out_a_field_that_the_owner_empties(
+    library: DocumentLibrary, owner: httpx.Client
+) -> None:
+    service = next(s for s in all_of(owner, "services") if s["schedule"])
+    address = f"/services/{service['id']}"
+    before = await library.read("services")
+    assert before is not None
+    try:
+        # What the admin panel saves when the text of a field is deleted.
+        owner.patch(address, json={"schedule": ""}).raise_for_status()
+        after = await library.read("services")
+    finally:
+        owner.patch(address, json={"schedule": service["schedule"]}).raise_for_status()
+
+    assert after == before.replace(f"Schedule: {service['schedule']}\n", "", 1)
+
+
 async def test_gives_nothing_for_a_document_that_does_not_exist(library: DocumentLibrary) -> None:
     assert await library.read("users") is None
 

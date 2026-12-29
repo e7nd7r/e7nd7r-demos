@@ -62,5 +62,7 @@ class PayloadHotel:
 def _text(record: dict[str, Any], fields: dict[str, str]) -> str:
     # A name that Payload doesn't know is an error in the client's file, and not an empty field.
     return "\n".join(
-        f"{label}: {record[field]}" for field, label in fields.items() if record[field] is not None
+        f"{label}: {record[field]}"
+        for field, label in fields.items()
+        if record[field] not in (None, "")
     )
