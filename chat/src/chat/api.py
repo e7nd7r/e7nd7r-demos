@@ -20,7 +20,7 @@ type Service = Annotated[Conversations, Depends(conversations)]
 
 
 class Ui(BaseModel):
-    page: str
+    page: Annotated[str, Field(max_length=2000)]
 
 
 class NewMessage(BaseModel):

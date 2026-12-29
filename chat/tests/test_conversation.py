@@ -36,8 +36,8 @@ class Browser:
     url: str
     conversation: str = field(default_factory=lambda: str(uuid4()))
 
-    async def ask(self, text: str = "Can I bring my dog?") -> int:
-        message = {"text": text, "ui": {"page": "/rooms/ocean-suite"}}
+    async def ask(self, text: str = "Can I bring my dog?", page: str = "/rooms/ocean-suite") -> int:
+        message = {"text": text, "ui": {"page": page}}
         async with httpx.AsyncClient() as client:
             url = f"{self.url}/conversations/{self.conversation}/messages"
             return (await client.post(url, json=message)).status_code
@@ -303,9 +303,13 @@ async def test_gives_one_answer_at_a_time(browser: Browser, model: FakeModel) ->
     assert "Hello?" not in json.dumps(model.requests)
 
 
-@pytest.mark.parametrize("text", ["", "a" * 2001], ids=["empty", "too long"])
-async def test_does_not_accept_a_wrong_message(browser: Browser, text: str) -> None:
-    assert await browser.ask(text) == 422
+@pytest.mark.parametrize(
+    ("text", "page"),
+    [("", "/"), ("a" * 2001, "/"), ("Hello", "a" * 2001)],
+    ids=["empty", "too long", "page too long"],
+)
+async def test_does_not_accept_a_wrong_message(browser: Browser, text: str, page: str) -> None:
+    assert await browser.ask(text, page) == 422
     assert (await browser.snapshot()).data["messages"] == []
 
 
