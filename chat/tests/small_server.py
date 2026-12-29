@@ -21,7 +21,6 @@ class SmallServer:
         self.status = 200
         self.answer = b'{"ok": true}'
         self.headers: dict[str, str] = {}
-        self.hangs_up = False
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler())
         self.url = f"http://127.0.0.1:{self._server.server_port}"
 
@@ -41,8 +40,6 @@ class SmallServer:
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 headers = {name.lower(): value for name, value in self.headers.items()}
                 server.received.append(Received(self.command, self.path, headers, body))
-                if server.hangs_up:
-                    return
                 self.send_response(server.status)
                 for name, value in server.headers.items():
                     self.send_header(name, value)

@@ -15,7 +15,7 @@ def example_values(folder: Path) -> dict[str, str]:
 
 @pytest.fixture(autouse=True)
 def environment(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
-    """The example values, as in a local run. PAYLOAD_URL can point the tests to another site."""
+    """The example values. PAYLOAD_URL can be set to the address where the site is running."""
     values = example_values(CHAT)
     values["PAYLOAD_URL"] = os.environ.get("PAYLOAD_URL", values["PAYLOAD_URL"])
     for name, value in values.items():

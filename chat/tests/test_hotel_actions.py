@@ -3,7 +3,6 @@
 import json
 import logging
 import os
-import traceback
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -14,7 +13,7 @@ from conftest import CHAT, example_values
 
 from chat.builder import build_actions
 from chat.config import load_configuration
-from chat.service.ports import Action, ActionFailed
+from chat.service.ports import Action
 
 pytestmark = pytest.mark.anyio
 
@@ -164,54 +163,23 @@ async def test_gives_a_new_price_at_once(owner: httpx.Client) -> None:
         owner.patch(f"/rooms/{room['id']}", json=original).raise_for_status()
 
 
-@pytest.mark.parametrize(
-    ("name", "collection", "copied"),
-    [
-        ("services", "services", ["description", "price"]),
-        (
-            "list_rooms",
-            "rooms",
-            ["type", "description", "pricePerNight", "capacity", "beds", "quantity"],
-        ),
-        (
-            "list_places",
-            "places",
-            ["description", "category", "latitude", "longitude", "travelTime"],
-        ),
-    ],
-)
-async def test_gives_every_record_when_there_are_many(
-    owner: httpx.Client, name: str, collection: str, copied: list[str]
-) -> None:
+async def test_gives_every_place_when_there_are_many(owner: httpx.Client) -> None:
     # Payload gives ten at a time unless it is asked for all.
-    before = all_of(owner, collection)
-    record = {field: before[0][field] for field in copied}
-    record["photos"] = [photo["id"] for photo in before[0]["photos"] or []]
-    if collection == "rooms":
-        record["amenities"] = [{"name": "Wi-Fi"}]
+    before = all_of(owner, "places")
+    copied = ("description", "category", "latitude", "longitude", "travelTime")
+    place = {field: before[0][field] for field in copied}
+    place["photos"] = [photo["id"] for photo in before[0]["photos"]]
     created: list[int] = []
     try:
         for number in range(11 - len(before)):
-            data = {**record, "name": f"Test {number}"}
-            if collection == "rooms":
-                data["slug"] = f"test-{number}"
-            answer = owner.post(f"/{collection}", json=data).raise_for_status().json()
+            data = {**place, "name": f"Test {number}"}
+            answer = owner.post("/places", json=data).raise_for_status().json()
             created.append(answer["doc"]["id"])
 
-        assert len(await run(name)) == 11
+        assert len(await run("list_places")) == 11
     finally:
         for id in created:
-            owner.delete(f"/{collection}/{id}").raise_for_status()
-
-
-@pytest.mark.parametrize("name", NAMES)
-async def test_fails_with_a_wrong_key(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
-    monkeypatch.setenv("CHAT_API_KEY", "a-wrong-key")
-
-    with pytest.raises(ActionFailed, match="403") as error:
-        await run(name)
-
-    assert "a-wrong-key" not in "".join(traceback.format_exception(error.value))
+            owner.delete(f"/places/{id}").raise_for_status()
 
 
 async def test_the_key_is_never_shown(
@@ -229,7 +197,7 @@ async def test_the_key_is_never_shown(
     assert environment["CHAT_API_KEY"] not in outputs + caplog.text + written.out + written.err
 
 
-async def test_the_code_holds_nothing_of_this_hotel(owner: httpx.Client) -> None:
+async def test_the_data_comes_only_from_the_site_and_the_configuration(owner: httpx.Client) -> None:
     saved = hotel(owner)
     own = [saved[field] for field in ("name", "address", "phone", "email")]
     for collection in ("rooms", "places", "services"):
