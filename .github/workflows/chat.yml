@@ -11,7 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     defaults:
       run:
         working-directory: chat
@@ -25,6 +25,4 @@ jobs:
       - run: uv run ruff check
       - run: uv run mypy
       - run: uv run lint-imports
-      # The tests of what the chat reads from the site ask a real one.
-      - run: docker compose up -d --wait site
       - run: uv run pytest

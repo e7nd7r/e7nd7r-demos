@@ -41,9 +41,6 @@ services:
 
   chat:
     build: chat
-    env_file: chat/.env.example
-    environment:
-      PAYLOAD_URL: http://site:3000
     ports:
       - '127.0.0.1:${CHAT_PORT:-8000}:8000'
     healthcheck:
