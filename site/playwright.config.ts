@@ -15,8 +15,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
+  /* One at a time: some tests change the content that others read. */
+  workers: 1,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'list',
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
@@ -34,7 +34,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'pnpm dev',
+    // A production build, because `pnpm dev` renders on every request even a page that a build
+    // would keep as it was when it was built.
+    command: 'pnpm build && pnpm start',
+    timeout: 180_000,
     // A server that is already running may be an older build.
     reuseExistingServer: false,
     url: 'http://localhost:3000',
