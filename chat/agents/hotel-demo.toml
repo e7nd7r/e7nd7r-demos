@@ -1,0 +1,59 @@
+# What this chat can read, each one a call to an API.
+#
+# `${NAME}` is a variable of the environment. Keys go only in headers, because addresses are logged.
+# `output` is the part of the answer that the action gives; without it, the whole answer.
+#
+# Payload ignores a misspelled field without an error, and gives ten records at a time unless
+# `pagination` is off.
+
+[[actions]]
+name = "general_information"
+description = "What the hotel is, its address, phone and e-mail, and the hours of check-in and check-out."
+kind = "rest"
+method = "GET"
+url = "${PAYLOAD_URL}/api/globals/hotel?select[name]=true&select[description]=true&select[address]=true&select[phone]=true&select[email]=true&select[checkIn]=true&select[checkOut]=true"
+headers = { Authorization = "apiClients API-Key ${CHAT_API_KEY}" }
+
+[[actions]]
+name = "policies"
+description = "The hotel's rules about cancellations, pets and children."
+kind = "rest"
+method = "GET"
+url = "${PAYLOAD_URL}/api/globals/hotel?select[cancellationPolicy]=true&select[petPolicy]=true&select[childrenPolicy]=true"
+headers = { Authorization = "apiClients API-Key ${CHAT_API_KEY}" }
+
+[[actions]]
+name = "frequent_questions"
+description = "The questions that guests ask most, with their answers: the airport, parking, Wi-Fi, luggage and prices, among others."
+kind = "rest"
+method = "GET"
+url = "${PAYLOAD_URL}/api/globals/hotel?select[faqs][question]=true&select[faqs][answer]=true"
+headers = { Authorization = "apiClients API-Key ${CHAT_API_KEY}" }
+output = "faqs"
+
+[[actions]]
+name = "services"
+description = "What the hotel offers besides the rooms, with its schedule and its price in US dollars, which is for a room that does not include it."
+kind = "rest"
+method = "GET"
+url = "${PAYLOAD_URL}/api/services?pagination=false&select[name]=true&select[description]=true&select[schedule]=true&select[price]=true"
+headers = { Authorization = "apiClients API-Key ${CHAT_API_KEY}" }
+output = "docs"
+
+[[actions]]
+name = "list_rooms"
+description = "The hotel's types of room: price per night in US dollars, how many people fit, beds, amenities, included services, and how many rooms of each type there are."
+kind = "rest"
+method = "GET"
+url = "${PAYLOAD_URL}/api/rooms?pagination=false&select[slug]=true&select[name]=true&select[type]=true&select[description]=true&select[beds]=true&select[amenities][name]=true&select[amenities][description]=true&select[includedServices]=true&select[capacity]=true&select[quantity]=true&select[pricePerNight]=true&populate[services][name]=true"
+headers = { Authorization = "apiClients API-Key ${CHAT_API_KEY}" }
+output = "docs"
+
+[[actions]]
+name = "list_places"
+description = "Beaches, restaurants and activities near the hotel: what each one is, how long it takes to get there, its schedule and its website."
+kind = "rest"
+method = "GET"
+url = "${PAYLOAD_URL}/api/places?pagination=false&select[name]=true&select[description]=true&select[category]=true&select[travelTime]=true&select[schedule]=true&select[website]=true"
+headers = { Authorization = "apiClients API-Key ${CHAT_API_KEY}" }
+output = "docs"
