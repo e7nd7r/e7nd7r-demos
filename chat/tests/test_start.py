@@ -1,18 +1,45 @@
-import importlib
+from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
-from chat import main
+from chat.settings import Settings
+
+SECRETS = ["CHAT_API_KEY", "DATABASE_URL", "ANTHROPIC_API_KEY"]
 
 
-@pytest.mark.parametrize("name", ["PAYLOAD_URL", "CHAT_API_KEY"])
-def test_does_not_start_when_the_environment_lacks_a_value(
-    monkeypatch: pytest.MonkeyPatch, name: str
-) -> None:
+@pytest.fixture(autouse=True)
+def folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty folder to start in, without a `.env` file."""
+    monkeypatch.chdir(tmp_path)
+    for name in SECRETS:
+        monkeypatch.setenv(name, f"secret-{name}")
+    return tmp_path
+
+
+@pytest.mark.parametrize("name", SECRETS)
+def test_does_not_start_without_a_secret(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
     monkeypatch.delenv(name)
 
-    with pytest.raises(KeyError) as error:
-        importlib.reload(main)
+    with pytest.raises(ValidationError) as error:
+        Settings()
 
-    # Only the name, so the error never shows the key.
-    assert error.value.args == (name,)
+    assert name.lower() in str(error.value)
+    assert "secret-" not in str(error.value)
+
+
+def test_the_environment_wins_over_the_file_and_the_file_over_the_code(
+    monkeypatch: pytest.MonkeyPatch, folder: Path
+) -> None:
+    monkeypatch.delenv("PAYLOAD_URL")
+    assert Settings().payload_url == "http://localhost:3000"
+
+    (folder / ".env").write_text("PAYLOAD_URL=http://file.example\n")
+    assert Settings().payload_url == "http://file.example"
+
+    monkeypatch.setenv("PAYLOAD_URL", "http://environment.example")
+    assert Settings().payload_url == "http://environment.example"
+
+
+def test_the_secrets_are_not_shown() -> None:
+    assert "secret-" not in repr(Settings())
