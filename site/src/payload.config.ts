@@ -5,6 +5,7 @@ import { buildConfig } from 'payload'
 import { fileURLToPath } from 'url'
 import sharp from 'sharp'
 
+import { ApiClients } from './collections/ApiClients'
 import { Media } from './collections/Media'
 import { Places } from './collections/Places'
 import { Rooms } from './collections/Rooms'
@@ -22,7 +23,7 @@ export default buildConfig({
       baseDir: path.resolve(dirname),
     },
   },
-  collections: [Rooms, Places, Services, Media, Users],
+  collections: [Rooms, Places, Services, Media, Users, ApiClients],
   globals: [Hotel],
   editor: lexicalEditor(),
   secret: process.env.PAYLOAD_SECRET || '',

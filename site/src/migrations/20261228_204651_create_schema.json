@@ -1206,6 +1206,88 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.api_clients": {
+      "name": "api_clients",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "enable_a_p_i_key": {
+          "name": "enable_a_p_i_key",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "api_key": {
+          "name": "api_key",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "api_key_index": {
+          "name": "api_key_index",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "api_clients_updated_at_idx": {
+          "name": "api_clients_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "api_clients_created_at_idx": {
+          "name": "api_clients_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.payload_kv": {
       "name": "payload_kv",
       "schema": "",
@@ -1395,6 +1477,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "api_clients_id": {
+          "name": "api_clients_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1517,6 +1605,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "payload_locked_documents_rels_api_clients_id_idx": {
+          "name": "payload_locked_documents_rels_api_clients_id_idx",
+          "columns": [
+            {
+              "expression": "api_clients_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1591,6 +1694,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "users_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_api_clients_fk": {
+          "name": "payload_locked_documents_rels_api_clients_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "api_clients",
+          "columnsFrom": [
+            "api_clients_id"
           ],
           "columnsTo": [
             "id"
@@ -1729,6 +1845,12 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
+        },
+        "api_clients_id": {
+          "name": "api_clients_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1791,6 +1913,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "payload_preferences_rels_api_clients_id_idx": {
+          "name": "payload_preferences_rels_api_clients_id_idx",
+          "columns": [
+            {
+              "expression": "api_clients_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1813,6 +1950,19 @@
           "tableTo": "users",
           "columnsFrom": [
             "users_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_preferences_rels_api_clients_fk": {
+          "name": "payload_preferences_rels_api_clients_fk",
+          "tableFrom": "payload_preferences_rels",
+          "tableTo": "api_clients",
+          "columnsFrom": [
+            "api_clients_id"
           ],
           "columnsTo": [
             "id"
@@ -2247,6 +2397,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "c6237272-f2b9-492b-b6a6-b51be79b7169",
+  "id": "3b7b4058-3922-44b4-a0e2-c2770412fa68",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

@@ -27,7 +27,7 @@ test('anyone can open every photo', async ({ request }) => {
   }
 })
 
-for (const address of ['rooms', 'places', 'services', 'users', 'globals/hotel']) {
+for (const address of ['rooms', 'places', 'services', 'users', 'apiClients', 'globals/hotel']) {
   test(`the API does not answer ${address} to a visitor who has not signed in`, async ({
     request,
   }) => {

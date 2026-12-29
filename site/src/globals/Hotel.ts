@@ -1,9 +1,11 @@
 import type { GlobalConfig } from 'payload'
 
+import { isUser } from '../collections/access'
 import { coordinates, photos } from '../collections/fields'
 
 export const Hotel: GlobalConfig = {
   slug: 'hotel',
+  access: { update: isUser },
   fields: [
     { name: 'name', type: 'text', required: true },
     { name: 'description', type: 'textarea', required: true },
