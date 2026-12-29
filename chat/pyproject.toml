@@ -36,15 +36,8 @@ testpaths = ["tests"]
 root_package = "chat"
 include_external_packages = true
 
-# The source is the whole package, so that a new file is under the rule without being named here.
-# A library that reaches outside the process joins `forbidden_modules` when it is installed, and
-# only the file that wraps it joins `allowed_imports`.
-[[tool.importlinter.contracts]]
-name = "Only the files at the edge import the libraries that reach outside"
-type = "forbidden"
-source_modules = ["chat"]
-forbidden_modules = ["fastapi", "httpx"]
-allowed_imports = ["chat.main -> fastapi"]
+# The contracts name files and libraries that don't exist yet, so that they are under the rule from
+# the start.
 
 [[tool.importlinter.contracts]]
 name = "The service imports no adapter and no endpoint"
@@ -54,3 +47,28 @@ layers = ["main", "(api) : (payload) : (postgres)", "(service)"]
 # A new file beside these fails the check until it is given a layer or left out here.
 exhaustive = true
 exhaustive_ignores = ["config", "model"]
+
+[[tool.importlinter.contracts]]
+name = "Only the endpoints and the adapters import the libraries that reach outside"
+type = "forbidden"
+source_modules = ["chat"]
+forbidden_modules = ["fastapi", "httpx", "psycopg"]
+allowed_imports = [
+  "chat.main -> fastapi",
+  "chat.api -> fastapi",
+  "chat.payload -> httpx",
+  "chat.postgres -> psycopg",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the agent and the model import LangGraph or LangChain"
+type = "forbidden"
+source_modules = ["chat"]
+forbidden_modules = [
+  "langchain",
+  "langchain_anthropic",
+  "langchain_core",
+  "langchain_openai",
+  "langgraph",
+]
+allowed_imports = ["chat.service.agent -> *", "chat.model -> *"]
