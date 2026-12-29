@@ -77,7 +77,7 @@ def test_does_not_start_when_the_environment_lacks_a_value(
 ) -> None:
     monkeypatch.delenv(name)
 
-    with pytest.raises(ValueError, match=name) as error:
+    with pytest.raises(KeyError, match=name) as error:
         start()
 
     if name != "CHAT_API_KEY":

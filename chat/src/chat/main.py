@@ -12,10 +12,8 @@ from chat.config import load_configuration
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Stops the server from starting with a wrong configuration."""
-    file = os.environ.get("CHAT_CONFIGURATION")
-    if file is None:
-        raise ValueError("the environment has no CHAT_CONFIGURATION")
-    build_actions(load_configuration(Path(file)), os.environ)
+    configuration = load_configuration(Path(os.environ["CHAT_CONFIGURATION"]))
+    build_actions(configuration, os.environ)
     yield
 
 

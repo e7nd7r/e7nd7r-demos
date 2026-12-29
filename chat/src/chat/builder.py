@@ -43,10 +43,4 @@ def _rest_action(settings: RestActionSettings, environment: Mapping[str, str]) -
 
 def _with_environment(text: str, environment: Mapping[str, str]) -> str:
     """Puts the variables of the environment in the place of each `${NAME}`."""
-
-    def value(match: re.Match[str]) -> str:
-        if match[1] not in environment:
-            raise ValueError(f"the environment has no {match[1]}")
-        return environment[match[1]]
-
-    return re.sub(r"\$\{(\w+)\}", value, text)
+    return re.sub(r"\$\{(\w+)\}", lambda match: environment[match[1]], text)
