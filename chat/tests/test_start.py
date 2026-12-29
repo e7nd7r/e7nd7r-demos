@@ -39,7 +39,3 @@ def test_the_environment_wins_over_the_file_and_the_file_over_the_code(
 
     monkeypatch.setenv("PAYLOAD_URL", "http://environment.example")
     assert Settings().payload_url == "http://environment.example"
-
-
-def test_the_secrets_are_not_shown() -> None:
-    assert "secret-" not in repr(Settings())

@@ -144,11 +144,11 @@ async def test_answers_with_an_action_that_is_only_in_the_object(
 
 
 async def test_the_model_gets_what_the_object_says(browser: Browser, model: FakeModel) -> None:
-    model.replies = [["Yes."]]
+    model.replies = [[Call("list_rooms")], ["Yes."]]
 
     await browser.ask_and_wait()
 
-    [request] = model.requests
+    request, with_the_rooms = model.requests
     assert request["model"] == agent.model.name
     assert request["output_config"] == {"effort": "low"}
     assert request["cache_control"] == {"type": "ephemeral"}
@@ -156,6 +156,9 @@ async def test_the_model_gets_what_the_object_says(browser: Browser, model: Fake
         assert text in json.dumps(request["system"])
     for text in ("/rooms/ocean-suite", "Can I bring my dog?"):
         assert text in json.dumps(request["messages"])
+    [result] = with_the_rooms["messages"][-1]["content"]
+    prices = {room["name"]: room["pricePerNight"] for room in json.loads(result["content"])}
+    assert prices["Ocean Suite"] == 240
 
 
 @pytest.mark.parametrize(
