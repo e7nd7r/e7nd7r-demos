@@ -91,12 +91,13 @@ class Conversations:
         if number is None:
             async with live.saving:
                 messages = await self._store.load(conversation)
+                answering = live.answer_after is not None
                 number = live.log.last if live.answer_after is None else live.answer_after
-            yield live.log.event(number, "snapshot", self._snapshot(messages))
+            yield live.log.event(number, "snapshot", self._snapshot(messages, answering))
         async for event in live.log.follow(number):
             yield event
 
-    def _snapshot(self, messages: list[Message]) -> JsonValue:
+    def _snapshot(self, messages: list[Message], answering: bool) -> JsonValue:
         shown: list[dict[str, Any]] = []
         for message in messages:
             if isinstance(message, Question):
@@ -106,4 +107,4 @@ class Conversations:
                     shown[-1]["text"] += PARAGRAPH + message.text
                 else:
                     shown.append({"role": "assistant", "text": message.text})
-        return {"messages": [*shown], "days_kept": self._days_kept}
+        return {"messages": [*shown], "answering": answering, "days_kept": self._days_kept}

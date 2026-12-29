@@ -242,10 +242,11 @@ async def test_a_reload_shows_the_same_conversation(browser: Browser, model: Fak
 
     question = {"role": "user", "text": "Can I bring my dog?"}
     assert new.name == "snapshot"
-    assert new.data == {"messages": [], "days_kept": 30}
-    assert in_the_middle.data["messages"] == [question]
+    assert new.data == {"messages": [], "answering": False, "days_kept": 30}
+    assert in_the_middle.data == {"messages": [question], "answering": True, "days_kept": 30}
     assert answer == "Let me check.\n\nYes, it can."
     assert at_the_end.data["messages"] == [question, {"role": "assistant", "text": answer}]
+    assert not at_the_end.data["answering"]
 
 
 async def test_goes_on_after_the_server_restarts(
