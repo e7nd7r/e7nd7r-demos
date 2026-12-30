@@ -45,6 +45,8 @@ class AgentDefinition:
     site: str
     """The only address whose pages can call the chat from a browser."""
     actions: list[Action[Any]]
+    instructions: list[str]
+    """What the model is told besides what every agent is told."""
 
 
 class Question(BaseModel):
