@@ -164,10 +164,11 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
             ),
             Action(
                 name="calculate_stay",
-                description="The numbers of the rooms given: price per night and, with the nights "
-                "or the dates, the total of the stay. Each difference is with the cheapest of the "
-                "rooms given, not of the hotel. Prices are in US dollars. With `people`, also "
-                "whether they fit in each room.",
+                description="The numbers of each room given, on its own: price per night and, with "
+                "the nights or the dates, its total for the stay. The totals of several rooms are "
+                "not added up. Each difference is with the cheapest of the rooms given, not of the "
+                "hotel. Prices are in US dollars. With `people`, also whether all of them fit in "
+                "that one room.",
                 input=Stay,
                 run=lambda stay: calculate_stay(payload, stay),
             ),
