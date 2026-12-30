@@ -155,6 +155,7 @@ async def test_the_model_gets_what_the_object_says(browser: Browser, model: Fake
     assert request["cache_control"] == {"type": "ephemeral"}
     for text in (agent.name, agent.tone, *agent.languages, "calculate_stay", "resolve_date"):
         assert text in json.dumps(request["system"])
+    assert "resolve_date" in [tool["name"] for tool in request["tools"]]
     for text in ("/rooms/ocean-suite", "Can I bring my dog?"):
         assert text in json.dumps(request["messages"])
     [result] = with_the_rooms["messages"][-1]["content"]
