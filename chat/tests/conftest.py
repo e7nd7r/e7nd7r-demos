@@ -11,9 +11,11 @@ def example_values(folder: Path) -> dict[str, str]:
     return dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
 
 
-# Before any test imports the server, which reads them. PAYLOAD_URL can be set to the address where
-# the site is running.
+# Before any test imports the server, which reads them. PAYLOAD_URL and DATABASE_URL can be set
+# to where the site and the database are running.
 os.environ |= example_values(CHAT) | os.environ
+# The tests never use a real key.
+os.environ["ANTHROPIC_API_KEY"] = "a-key-that-nobody-may-see"
 
 
 @pytest.fixture

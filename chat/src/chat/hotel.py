@@ -1,9 +1,11 @@
 """The hotel's agent."""
 
+from zoneinfo import ZoneInfo
+
 from pydantic import BaseModel
 
 from chat.payload import Payload
-from chat.service.ports import Action, AgentDefinition
+from chat.service.ports import Action, AgentDefinition, Model
 
 
 class NoInput(BaseModel):
@@ -12,6 +14,22 @@ class NoInput(BaseModel):
 
 def hotel_agent(payload: Payload) -> AgentDefinition:
     return AgentDefinition(
+        name="Marea",
+        tone="You are warm, clear and brief, like a good receptionist.",
+        languages=["English", "Spanish"],
+        time_zone=ZoneInfo("America/Bahia_Banderas"),
+        model=Model(
+            "claude-haiku-5-5",
+            {
+                "effort": "low",
+                # Otherwise a summary of its thinking, which nobody reads, delays the first word.
+                "thinking": {"type": "adaptive", "display": "omitted"},
+                # Claude caches the prompt only when the request asks for it.
+                "model_kwargs": {"cache_control": {"type": "ephemeral"}},
+            },
+        ),
+        days_kept=30,
+        site="http://localhost:3000",
         actions=[
             Action(
                 name="general_information",
@@ -87,5 +105,5 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
                     output="docs",
                 ),
             ),
-        ]
+        ],
     )

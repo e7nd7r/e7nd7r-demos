@@ -22,10 +22,11 @@ docker compose up -d --wait db
 pnpm check
 ```
 
-For the chat: format, lint, types, imports and tests. The tests need the site, with its content as it was created. If it isn't at port 3000, set `PAYLOAD_URL` to its address.
+For the chat: format, lint, types, imports and tests. The tests need the site, with its content as it was created, and the chat's database. If they aren't at ports 3000 and 5432, set `PAYLOAD_URL` and `DATABASE_URL` to their addresses. No test needs a real key for the model.
 
 ```
 docker compose up -d --wait --build site
+docker compose run --rm dbmate
 uv run ruff format --check
 uv run ruff check
 uv run mypy
@@ -59,10 +60,12 @@ pnpm migrate
 pnpm dev
 ```
 
-The chat:
+The chat takes its settings from `chat/.env`, which git ignores, and a variable of the environment wins over it. Make it once, with `cp .env.example .env` in `chat/`. To get answers, put there a key of Claude's API, in `ANTHROPIC_API_KEY`.
 
 ```
-uv run --env-file .env.example uvicorn chat.main:app --reload
+docker compose up -d --wait db
+docker compose run --rm dbmate
+uv run uvicorn chat.main:app --reload --timeout-graceful-shutdown 1
 ```
 
 As it is now, all in containers:
@@ -72,7 +75,7 @@ docker compose up -d --wait --build
 docker compose down
 ```
 
-A database made before the chat existed has none for it. This adds it and keeps the rest: `docker compose run --rm dbmate create`.
+`docker compose run --rm dbmate` brings the chat's database up to date, and creates it if it is missing. To change its tables, add a file to `chat/migrations/`.
 
 After changing a collection or a global: `pnpm generate:types`, and create the first migration again instead of adding another, because the one that adds the content must stay the last:
 
