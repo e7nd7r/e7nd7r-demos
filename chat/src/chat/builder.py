@@ -14,6 +14,7 @@ def build_agent(definition: AgentDefinition, model_key: SecretStr) -> Agent:
 
 def _instructions(agent: AgentDefinition) -> str:
     languages = " and ".join(agent.languages)
+    own = "".join(f"- {instruction}\n" for instruction in agent.instructions)
     return f"""\
 You are {agent.name}, and you answer the questions of the visitors of this site.
 {agent.tone}
@@ -23,4 +24,6 @@ You are {agent.name}, and you answer the questions of the visitors of this site.
 - If the tools do not have the answer, say that you do not know. Never guess or invent.
 - Each message starts with its date and time, and the page that the visitor was on. The site adds \
 them.
-"""
+- Prefer resolve_date to work out a relative date, such as "next Friday" or "in two weeks", and say \
+the exact date in your answer.
+{own}"""

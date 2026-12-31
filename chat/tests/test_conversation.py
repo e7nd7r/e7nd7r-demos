@@ -153,8 +153,9 @@ async def test_the_model_gets_what_the_object_says(browser: Browser, model: Fake
     assert request["output_config"] == {"effort": "low"}
     assert request["thinking"] == {"type": "adaptive", "display": "omitted"}
     assert request["cache_control"] == {"type": "ephemeral"}
-    for text in (agent.name, agent.tone, *agent.languages):
+    for text in (agent.name, agent.tone, *agent.languages, "calculate_stay", "resolve_date"):
         assert text in json.dumps(request["system"])
+    assert "resolve_date" in [tool["name"] for tool in request["tools"]]
     for text in ("/rooms/ocean-suite", "Can I bring my dog?"):
         assert text in json.dumps(request["messages"])
     [result] = with_the_rooms["messages"][-1]["content"]
@@ -178,28 +179,117 @@ async def test_an_action_that_fails_does_not_end_the_answer(
     assert reason in json.dumps(model.requests[1]["messages"][-1])
 
 
-async def test_each_question_keeps_its_date_when_midnight_passes(
-    browser: Browser, model: FakeModel, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    class Clock(datetime):
-        current = datetime(2026, 12, 30, 5, 59, tzinfo=UTC)
+class Clock(datetime):
+    """Stands still, one minute before midnight in the hotel's time zone, six hours behind."""
 
-        @classmethod
-        def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
-            return cls.current.astimezone(tz)
+    current = datetime(2026, 12, 30, 5, 59, tzinfo=UTC)
 
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
+        return cls.current.astimezone(tz)
+
+
+@pytest.fixture
+def clock(monkeypatch: pytest.MonkeyPatch) -> type[Clock]:
+    monkeypatch.setattr(Clock, "current", Clock.current)
     monkeypatch.setattr("chat.service.conversation.datetime", Clock)
+    return Clock
+
+
+async def test_each_question_keeps_its_date_when_midnight_passes(
+    browser: Browser, model: FakeModel, clock: type[Clock]
+) -> None:
     model.replies = [["Yes."], ["No."]]
 
     await browser.ask_and_wait()
-    Clock.current = datetime(2026, 12, 30, 6, 1, tzinfo=UTC)
+    clock.current = datetime(2026, 12, 30, 6, 1, tzinfo=UTC)
     await browser.ask_and_wait("And two dogs?")
 
     before, after = (request["messages"] for request in model.requests)
-    # In the hotel's time zone, six hours behind.
-    assert "Tuesday 2026-12-29 23:59" in json.dumps(before[0])
+    assert r"Tuesday 2026-12-29 23:59\nPage: " in json.dumps(before[0])
     assert after[0] == before[0]
     assert "Wednesday 2026-12-30 00:01" in json.dumps(after[-1])
+
+
+def results(request: dict[str, Any]) -> list[dict[str, Any]]:
+    """What the model gets from the actions that it called last, in order."""
+    content: list[dict[str, Any]] = request["messages"][-1]["content"]
+    return content
+
+
+async def test_a_relative_date_starts_from_the_last_question(
+    browser: Browser, model: FakeModel, clock: type[Clock]
+) -> None:
+    wednesday = Call("resolve_date", {"weekday": "wednesday"})
+    midnight = asyncio.Event()
+    model.replies = [[midnight, wednesday], ["Tomorrow."], [wednesday], ["In a week."]]
+
+    async with browser.events() as events:
+        await anext(events)
+        await browser.ask("Is there a room on Wednesday?")
+        clock.current = datetime(2026, 12, 30, 6, 1, tzinfo=UTC)
+        midnight.set()
+        await until_the_end(events)
+    await browser.ask_and_wait("And next Wednesday?")
+
+    _, before, _, after = model.requests
+    dates = [json.loads(results(request)[0]["content"]) for request in (before, after)]
+    assert dates == [
+        # Asked on Tuesday, though it was already Wednesday when the model called the tool.
+        {"date": "2026-12-30", "weekday": "wednesday"},
+        # Asked on Wednesday, so it is never that same day.
+        {"date": "2027-01-06", "weekday": "wednesday"},
+    ]
+
+
+async def test_resolves_dates_from_an_exact_one(browser: Browser, model: FakeModel) -> None:
+    cases: list[tuple[dict[str, Any], str, str]] = [
+        # A Friday, at the end of the year.
+        ({"weekday": "friday", "after": "2026-12-25"}, "2027-01-01", "friday"),
+        ({"weekday": "monday", "after": "2027-01-01"}, "2027-01-04", "monday"),
+        # A Sunday, at the end of the month.
+        ({"weekday": "monday", "after": "2027-02-28"}, "2027-03-01", "monday"),
+        ({"days": 1, "after": "2028-02-28"}, "2028-02-29", "tuesday"),
+        ({"days": 14, "after": "2026-12-29"}, "2027-01-12", "tuesday"),
+        ({"days": 0, "after": "2026-12-29"}, "2026-12-29", "tuesday"),
+    ]
+    model.replies = [[Call("resolve_date", input) for input, _, _ in cases], ["Yes."]]
+
+    await browser.ask_and_wait()
+
+    outputs = [json.loads(result["content"]) for result in results(model.requests[1])]
+    assert outputs == [{"date": date, "weekday": weekday} for _, date, weekday in cases]
+
+
+async def test_the_model_can_explain_a_wrong_input(browser: Browser, model: FakeModel) -> None:
+    one_of_them = "Give either a weekday or a number of days"
+    one_stay = "Give either the nights, or the arrival and the departure"
+    dates = {"arrival": "2026-12-30", "departure": "2027-01-02"}
+    cases: list[tuple[str, dict[str, Any], str]] = [
+        ("resolve_date", {}, one_of_them),
+        ("resolve_date", {"weekday": "friday", "days": 3}, one_of_them),
+        ("resolve_date", {"weekday": "viernes"}, "weekday: Input should be 'monday'"),
+        ("resolve_date", {"days": 731}, "days: Input should be less than or equal to 730"),
+        ("calculate_stay", {"room_ids": []}, "room_ids: List should have at least 1 item"),
+        ("calculate_stay", {"room_ids": [1, 999999]}, "There is no room 999999"),
+        ("calculate_stay", {"room_ids": [1], "nights": 0}, "nights: Input should be greater"),
+        ("calculate_stay", {"room_ids": [1], "nights": 3, **dates}, one_stay),
+        ("calculate_stay", {"room_ids": [1], "arrival": "2026-12-30"}, one_stay),
+        (
+            "calculate_stay",
+            {"room_ids": [1], "arrival": "2026-12-30", "departure": "2026-12-30"},
+            "The departure must be after the arrival",
+        ),
+    ]
+    model.replies = [[Call(name, input) for name, input, _ in cases], ["When is it?"]]
+
+    events = await browser.ask_and_wait()
+
+    assert events[-1].name == "done"
+    outputs = results(model.requests[1])
+    assert [result["is_error"] for result in outputs] == [True] * len(cases)
+    for result, (_, _, reason) in zip(outputs, cases, strict=True):
+        assert reason in result["content"]
 
 
 async def test_goes_on_after_the_connection_is_cut(browser: Browser, model: FakeModel) -> None:

@@ -2,6 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -45,13 +46,15 @@ class AgentDefinition:
     site: str
     """The only address whose pages can call the chat from a browser."""
     actions: list[Action[Any]]
+    instructions: list[str]
+    """What the model is told besides what every agent is told."""
 
 
 class Question(BaseModel):
     role: Literal["user"] = "user"
     text: str
-    sent_at: str
-    """The date and time as the model reads them."""
+    sent_at: datetime
+    """In the time zone of the agent."""
     page: str
     """The page that the visitor was on."""
 

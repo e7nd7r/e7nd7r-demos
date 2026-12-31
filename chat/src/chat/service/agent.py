@@ -2,7 +2,8 @@
 
 import json
 from collections.abc import AsyncIterator
-from typing import Any
+from datetime import date
+from typing import Annotated, Any
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
@@ -15,9 +16,10 @@ from langchain_core.messages import (
 )
 from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.graph import START, MessagesState, StateGraph
-from langgraph.prebuilt import ToolNode, tools_condition
+from langgraph.prebuilt import InjectedState, ToolNode, tools_condition
 from langgraph.prebuilt.tool_node import ToolInvocationError
 
+from chat.service.dates import RelativeDate, resolve_date
 from chat.service.ports import (
     Action,
     ActionCall,
@@ -29,16 +31,21 @@ from chat.service.ports import (
 )
 
 
+class State(MessagesState):
+    today: date
+    """The date of the visitor's last message."""
+
+
 class Agent:
     def __init__(self, model: BaseChatModel, instructions: str, actions: list[Action[Any]]) -> None:
-        tools = [_tool(action) for action in actions]
+        tools = [*[_tool(action) for action in actions], _date_tool()]
         model_with_tools = model.bind_tools(tools)
 
-        async def call_model(state: MessagesState) -> dict[str, list[AIMessage]]:
+        async def call_model(state: State) -> dict[str, list[AIMessage]]:
             prompt = [SystemMessage(instructions), *state["messages"]]
             return {"messages": [await model_with_tools.ainvoke(prompt)]}
 
-        graph = StateGraph(MessagesState)
+        graph = StateGraph(State)
         graph.add_node("model", call_model)
         graph.add_node("tools", ToolNode(tools, handle_tool_errors=_reason))
         graph.add_edge(START, "model")
@@ -48,7 +55,10 @@ class Agent:
 
     async def answer(self, conversation: list[Message]) -> AsyncIterator[str | Message]:
         """Gives each piece of text as the model writes it, and each message once it is complete."""
-        state = MessagesState(messages=[_to_langchain(message) for message in conversation])
+        state = State(
+            messages=[_to_langchain(message) for message in conversation],
+            today=[m.sent_at.date() for m in conversation if isinstance(m, Question)][-1],
+        )
         async for part in self._graph.astream(
             state, stream_mode=["messages", "updates"], version="v2"
         ):
@@ -76,6 +86,20 @@ def _tool(action: Action[Any]) -> BaseTool:
     )
 
 
+def _date_tool() -> BaseTool:
+    # LangGraph gives it `today`, which the model does not see.
+    async def run(today: Annotated[date, InjectedState("today")], **values: Any) -> str:
+        return json.dumps(resolve_date(RelativeDate(**values), today))
+
+    return StructuredTool.from_function(
+        coroutine=run,
+        name="resolve_date",
+        description="The exact date, and its weekday, of a weekday or of a number of days or weeks "
+        "from a starting date. Give either `weekday` or `days`.",
+        args_schema=RelativeDate,
+    )
+
+
 def _reason(error: ActionFailed | ToolInvocationError) -> str:
     """Tells the model why an action failed. LangGraph ends the answer with any other error."""
     return str(error)
@@ -92,7 +116,8 @@ def _to_langchain(message: Message) -> AnyMessage:
         case ActionResult():
             return ToolMessage(message.output, tool_call_id=message.call)
         case Question():
-            return HumanMessage(f"{message.sent_at}\nPage: {message.page}\n\n{message.text}")
+            sent_at = message.sent_at.strftime("%A %Y-%m-%d %H:%M")
+            return HumanMessage(f"{sent_at}\nPage: {message.page}\n\n{message.text}")
 
 
 def _from_langchain(message: AnyMessage) -> Message:

@@ -9,16 +9,20 @@ from typing import Any
 import httpx
 import pytest
 from conftest import CHAT, example_values
+from pydantic import JsonValue
 
+from chat.hotel import hotel_agent
 from chat.main import agent
+from chat.payload import Payload
+from chat.service.ports import ActionFailed
 
 pytestmark = pytest.mark.anyio
 
 ACTIONS = {action.name: action for action in agent.actions}
 
 
-async def run(name: str) -> Any:
-    return await ACTIONS[name].run(ACTIONS[name].input())
+async def run(name: str, **values: Any) -> Any:
+    return await ACTIONS[name].run(ACTIONS[name].input(**values))
 
 
 @pytest.fixture
@@ -158,13 +162,72 @@ async def test_gives_every_place_when_there_are_many(owner: httpx.Client) -> Non
             owner.delete(f"/places/{id}").raise_for_status()
 
 
+async def room_ids(*names: str) -> list[int]:
+    ids = {room["name"]: room["id"] for room in await run("list_rooms")}
+    return [ids[name] for name in names]
+
+
+async def test_compares_the_price_per_night() -> None:
+    ocean, palm = await room_ids("Ocean Suite", "Palm Room")
+
+    output = await run("calculate_stay", room_ids=[ocean, palm])
+
+    # The cheapest is the Palm Room, though the hotel has a cheaper one.
+    assert by_id(output) == by_id(
+        [
+            {
+                "id": ocean,
+                "name": "Ocean Suite",
+                "price_per_night": 240,
+                "difference_per_night": 90,
+            },
+            {"id": palm, "name": "Palm Room", "price_per_night": 150, "difference_per_night": 0},
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "stay",
+    [{"nights": 3}, {"arrival": "2026-12-30", "departure": "2027-01-02"}],
+    ids=["nights", "dates"],
+)
+async def test_calculates_a_stay(stay: dict[str, Any]) -> None:
+    ocean, palm = await room_ids("Ocean Suite", "Palm Room")
+
+    # As many people as fit in the Ocean Suite, and one too many for the Palm Room.
+    output = await run("calculate_stay", room_ids=[ocean, palm], people=4, **stay)
+
+    fields = ("nights", "total", "difference_in_total", "people_fit")
+    assert {room["name"]: tuple(room[field] for field in fields) for room in output} == {
+        "Ocean Suite": (3, 720, 270, True),
+        "Palm Room": (3, 450, 0, False),
+    }
+
+
+@pytest.mark.parametrize("missing", ["id", "name", "pricePerNight", "capacity"])
+async def test_gives_no_number_when_a_field_is_missing(missing: str) -> None:
+    room: dict[str, JsonValue] = {"id": 1, "name": "A room", "pricePerNight": 100, "capacity": 2}
+    del room[missing]
+
+    class Incomplete(Payload):
+        async def read(self, path: str, fields: list[str], output: str | None = None) -> JsonValue:
+            return [room]
+
+    actions = {action.name: action for action in hotel_agent(Incomplete("", "")).actions}
+    calculate_stay = actions["calculate_stay"]
+
+    with pytest.raises(ActionFailed):
+        await calculate_stay.run(calculate_stay.input(room_ids=[1]))
+
+
 async def test_the_key_is_never_shown(
     caplog: pytest.LogCaptureFixture,
     capfd: pytest.CaptureFixture[str],
 ) -> None:
     caplog.set_level(logging.DEBUG)
 
-    outputs = json.dumps([await run(name) for name in ACTIONS])
+    # `calculate_stay` reads the same rooms as `list_rooms`.
+    outputs = json.dumps([await run(name) for name in ACTIONS if name != "calculate_stay"])
 
     written = capfd.readouterr()
     # The addresses are logged, so a key in one of them would be too.
