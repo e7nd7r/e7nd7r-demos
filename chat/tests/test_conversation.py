@@ -376,7 +376,7 @@ async def test_a_conversation_can_start_with_the_assistant(
     [[], [AssistantMessage(text="Welcome.", calls=[])]],
     ids=["empty", "only the assistant"],
 )
-async def test_the_agent_needs_no_message_of_the_user(
+async def test_the_agent_does_not_look_for_the_date_in_the_messages(
     definition: AgentDefinition, model: FakeModel, conversation: list[Message]
 ) -> None:
     model.replies = [["Hello."]]
@@ -406,9 +406,9 @@ async def test_goes_on_after_the_server_restarts(
     texts = [message["text"] for message in snapshot.data["messages"]]
     assert texts == ["Can I bring my dog?", "Yes.", "And two dogs?", "No."]
     # The model still has the whole conversation, with the action and its output.
-    _, answered, sent_again = (request["messages"] for request in model.requests)
-    assert sent_again[: len(answered)] == answered
-    assert "Yes." in json.dumps(sent_again[len(answered)])
+    _, answered, next_messages = (request["messages"] for request in model.requests)
+    assert next_messages[: len(answered)] == answered
+    assert "Yes." in json.dumps(next_messages[len(answered)])
 
 
 async def test_starts_over_when_the_events_are_no_longer_kept(

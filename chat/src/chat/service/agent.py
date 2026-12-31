@@ -33,7 +33,7 @@ from chat.service.ports import (
 
 class State(MessagesState):
     today: date
-    """The date of the visitor's last message."""
+    """The date from which a relative date counts, unless the model gives another."""
 
 
 class Agent:
