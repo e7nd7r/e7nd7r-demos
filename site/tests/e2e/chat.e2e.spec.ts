@@ -68,7 +68,8 @@ test('the answer appears as it arrives, and the next question waits for its end'
   await expect(field(page)).toHaveValue('And two dogs?')
 
   chat.finish()
-  await sendButton(page).click()
+  await expect(sendButton(page)).toBeEnabled()
+  await field(page).press('Enter')
   await expect(said(page, 'And two dogs?')).toBeVisible()
   await expect(field(page)).toHaveValue('')
   chat.write('Only one.')

@@ -20,6 +20,7 @@ export function ChatWindow({ chatUrl, page }: Props) {
   const [state, setState] = useState(emptyConversation)
   const [conversation] = useState(() => new Conversation(chatUrl, setState))
   const log = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
 
   const { messages, answering, refused, unavailable, daysKept } = state
   const question = messages.at(-1)
@@ -37,10 +38,16 @@ export function ChatWindow({ chatUrl, page }: Props) {
     log.current?.scrollTo(0, 0)
   }, [messages.length])
 
+  function send(text: string) {
+    // The button that was pressed is disabled or goes away, and the focus would be lost with it.
+    field.current?.focus()
+    return conversation.send(text, page)
+  }
+
   async function sendDraft() {
     if (!canSend || !draft.trim()) return
     setDraft('')
-    if (!(await conversation.send(draft, page))) {
+    if (!(await send(draft))) {
       // Before what the visitor has typed in the meantime.
       setDraft((typed) => (typed ? `${draft}\n${typed}` : draft))
     }
@@ -98,7 +105,7 @@ export function ChatWindow({ chatUrl, page }: Props) {
           {failed && (
             <p>
               The answer failed.{' '}
-              <button disabled={!canSend} onClick={() => conversation.send(question.text, page)}>
+              <button disabled={!canSend} onClick={() => send(question.text)}>
                 Try again
               </button>
             </p>
@@ -115,6 +122,7 @@ export function ChatWindow({ chatUrl, page }: Props) {
         }}
       >
         <textarea
+          ref={field}
           aria-label="Message"
           autoFocus
           maxLength={2000}
