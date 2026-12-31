@@ -15,7 +15,7 @@ def create_app(settings: Settings, definition: AgentDefinition) -> FastAPI:
     app = FastAPI()
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[definition.site],
+        allow_origins=[settings.site_url],
         allow_methods=["GET", "POST"],
     )
     app.include_router(router)

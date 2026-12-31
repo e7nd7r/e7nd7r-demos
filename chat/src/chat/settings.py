@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", hide_input_in_errors=True)
 
     payload_url: str = "http://localhost:3000"
+    # The only one whose pages can call the chat from a browser.
+    site_url: str = "http://localhost:3000"
     chat_api_key: SecretStr
     # Secret because it has the password.
     database_url: SecretStr
