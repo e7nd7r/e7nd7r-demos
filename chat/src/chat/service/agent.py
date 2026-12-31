@@ -25,15 +25,15 @@ from chat.service.ports import (
     ActionCall,
     ActionFailed,
     ActionResult,
-    Answer,
+    AssistantMessage,
     Message,
-    Question,
+    UserMessage,
 )
 
 
 class State(MessagesState):
     today: date
-    """The date of the visitor's last message."""
+    """The date from which a relative date counts, unless the model gives another."""
 
 
 class Agent:
@@ -53,11 +53,13 @@ class Agent:
         graph.add_edge("tools", "model")
         self._graph = graph.compile()
 
-    async def answer(self, conversation: list[Message]) -> AsyncIterator[str | Message]:
+    async def answer(
+        self, conversation: list[Message], today: date
+    ) -> AsyncIterator[str | Message]:
         """Gives each piece of text as the model writes it, and each message once it is complete."""
         state = State(
             messages=[_to_langchain(message) for message in conversation],
-            today=[m.sent_at.date() for m in conversation if isinstance(m, Question)][-1],
+            today=today,
         )
         async for part in self._graph.astream(
             state, stream_mode=["messages", "updates"], version="v2"
@@ -107,7 +109,7 @@ def _reason(error: ActionFailed | ToolInvocationError) -> str:
 
 def _to_langchain(message: Message) -> AnyMessage:
     match message:
-        case Answer():
+        case AssistantMessage():
             calls = [
                 {"type": "tool_call", "id": call.id, "name": call.name, "args": call.input}
                 for call in message.calls
@@ -115,7 +117,7 @@ def _to_langchain(message: Message) -> AnyMessage:
             return AIMessage(message.text, tool_calls=calls)
         case ActionResult():
             return ToolMessage(message.output, tool_call_id=message.call)
-        case Question():
+        case UserMessage():
             sent_at = message.sent_at.strftime("%A %Y-%m-%d %H:%M")
             return HumanMessage(f"{sent_at}\nPage: {message.page}\n\n{message.text}")
 
@@ -128,4 +130,4 @@ def _from_langchain(message: AnyMessage) -> Message:
         ActionCall(id=call["id"] or "", name=call["name"], input=call["args"])
         for call in message.tool_calls
     ]
-    return Answer(text=message.text, calls=calls)
+    return AssistantMessage(text=message.text, calls=calls)

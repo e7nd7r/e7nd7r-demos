@@ -6,17 +6,20 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, date, datetime, tzinfo
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
+import psycopg
 import pytest
 from pydantic import BaseModel, JsonValue
 from servers import Call, FakeModel, serve
 
+from chat.builder import build_agent
 from chat.main import agent, create_app
-from chat.service.ports import Action, ActionFailed, AgentDefinition
+from chat.postgres import PostgresConversations
+from chat.service.ports import Action, ActionFailed, AgentDefinition, AssistantMessage, Message
 from chat.settings import Settings
 
 pytestmark = pytest.mark.anyio
@@ -36,7 +39,9 @@ class Browser:
     url: str
     conversation: str = field(default_factory=lambda: str(uuid4()))
 
-    async def ask(self, text: str = "Can I bring my dog?", page: str = "/rooms/ocean-suite") -> int:
+    async def send(
+        self, text: str = "Can I bring my dog?", page: str = "/rooms/ocean-suite"
+    ) -> int:
         message = {"text": text, "ui": {"page": page}}
         async with httpx.AsyncClient() as client:
             url = f"{self.url}/conversations/{self.conversation}/messages"
@@ -52,11 +57,11 @@ class Browser:
         ):
             yield _parse(response.aiter_lines())
 
-    async def ask_and_wait(self, text: str = "Can I bring my dog?") -> list[Event]:
+    async def send_and_wait(self, text: str = "Can I bring my dog?") -> list[Event]:
         """Gives the events of the answer, without the snapshot."""
         async with self.events() as events:
             await anext(events)
-            assert await self.ask(text) == 202
+            assert await self.send(text) == 202
             return await until_the_end(events)
 
     async def snapshot(self) -> Event:
@@ -129,7 +134,7 @@ async def test_answers_with_an_action_that_is_only_in_the_object(
 ) -> None:
     model.replies = [[Call("pets", {"kilos": 9})], ["Yes, ", "it can stay."]]
 
-    events = await browser.ask_and_wait()
+    events = await browser.send_and_wait()
 
     assert [(event.name, event.data) for event in events] == [
         ("text", {"text": "Yes, "}),
@@ -146,7 +151,7 @@ async def test_answers_with_an_action_that_is_only_in_the_object(
 async def test_the_model_gets_what_the_object_says(browser: Browser, model: FakeModel) -> None:
     model.replies = [[Call("list_rooms")], ["Yes."]]
 
-    await browser.ask_and_wait()
+    await browser.send_and_wait()
 
     request, with_the_rooms = model.requests
     assert request["model"] == agent.model.name
@@ -173,7 +178,7 @@ async def test_an_action_that_fails_does_not_end_the_answer(
 ) -> None:
     model.replies = [[Call("pets", {"kilos": kilos})], ["I could not check it."]]
 
-    events = await browser.ask_and_wait()
+    events = await browser.send_and_wait()
 
     assert events[-1].name == "done"
     assert reason in json.dumps(model.requests[1]["messages"][-1])
@@ -196,14 +201,14 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> type[Clock]:
     return Clock
 
 
-async def test_each_question_keeps_its_date_when_midnight_passes(
+async def test_each_message_keeps_its_date_when_midnight_passes(
     browser: Browser, model: FakeModel, clock: type[Clock]
 ) -> None:
     model.replies = [["Yes."], ["No."]]
 
-    await browser.ask_and_wait()
+    await browser.send_and_wait()
     clock.current = datetime(2026, 12, 30, 6, 1, tzinfo=UTC)
-    await browser.ask_and_wait("And two dogs?")
+    await browser.send_and_wait("And two dogs?")
 
     before, after = (request["messages"] for request in model.requests)
     assert r"Tuesday 2026-12-29 23:59\nPage: " in json.dumps(before[0])
@@ -217,7 +222,7 @@ def results(request: dict[str, Any]) -> list[dict[str, Any]]:
     return content
 
 
-async def test_a_relative_date_starts_from_the_last_question(
+async def test_a_relative_date_starts_from_the_last_message(
     browser: Browser, model: FakeModel, clock: type[Clock]
 ) -> None:
     wednesday = Call("resolve_date", {"weekday": "wednesday"})
@@ -226,18 +231,18 @@ async def test_a_relative_date_starts_from_the_last_question(
 
     async with browser.events() as events:
         await anext(events)
-        await browser.ask("Is there a room on Wednesday?")
+        await browser.send("Is there a room on Wednesday?")
         clock.current = datetime(2026, 12, 30, 6, 1, tzinfo=UTC)
         midnight.set()
         await until_the_end(events)
-    await browser.ask_and_wait("And next Wednesday?")
+    await browser.send_and_wait("And next Wednesday?")
 
     _, before, _, after = model.requests
     dates = [json.loads(results(request)[0]["content"]) for request in (before, after)]
     assert dates == [
-        # Asked on Tuesday, though it was already Wednesday when the model called the tool.
+        # Sent on Tuesday, though it was already Wednesday when the model called the tool.
         {"date": "2026-12-30", "weekday": "wednesday"},
-        # Asked on Wednesday, so it is never that same day.
+        # Sent on Wednesday, so it is never that same day.
         {"date": "2027-01-06", "weekday": "wednesday"},
     ]
 
@@ -255,7 +260,7 @@ async def test_resolves_dates_from_an_exact_one(browser: Browser, model: FakeMod
     ]
     model.replies = [[Call("resolve_date", input) for input, _, _ in cases], ["Yes."]]
 
-    await browser.ask_and_wait()
+    await browser.send_and_wait()
 
     outputs = [json.loads(result["content"]) for result in results(model.requests[1])]
     assert outputs == [{"date": date, "weekday": weekday} for _, date, weekday in cases]
@@ -283,7 +288,7 @@ async def test_the_model_can_explain_a_wrong_input(browser: Browser, model: Fake
     ]
     model.replies = [[Call(name, input) for name, input, _ in cases], ["When is it?"]]
 
-    events = await browser.ask_and_wait()
+    events = await browser.send_and_wait()
 
     assert events[-1].name == "done"
     outputs = results(model.requests[1])
@@ -298,7 +303,7 @@ async def test_goes_on_after_the_connection_is_cut(browser: Browser, model: Fake
 
     async with browser.events() as events:
         await anext(events)
-        await browser.ask()
+        await browser.send()
         first = await anext(events)
     rest.set()
     # The answer ends with nobody connected.
@@ -321,7 +326,7 @@ async def test_a_reload_shows_the_same_conversation(browser: Browser, model: Fak
 
     async with browser.events() as events:
         new = await anext(events)
-        await browser.ask()
+        await browser.send()
         seen = ""
         while not seen.endswith("Yes, "):
             seen += (await anext(events)).data["text"]
@@ -331,13 +336,55 @@ async def test_a_reload_shows_the_same_conversation(browser: Browser, model: Fak
         answer = text_of(await until_the_end(events))
     at_the_end = await browser.snapshot()
 
-    question = {"role": "user", "text": "Can I bring my dog?"}
+    message = {"role": "user", "text": "Can I bring my dog?"}
     assert new.name == "snapshot"
     assert new.data == {"messages": [], "answering": False, "days_kept": 30}
-    assert in_the_middle.data == {"messages": [question], "answering": True, "days_kept": 30}
+    assert in_the_middle.data == {"messages": [message], "answering": True, "days_kept": 30}
     assert answer == "Let me check.\n\nYes, it can."
-    assert at_the_end.data["messages"] == [question, {"role": "assistant", "text": answer}]
+    assert at_the_end.data["messages"] == [message, {"role": "assistant", "text": answer}]
     assert not at_the_end.data["answering"]
+
+
+async def test_a_conversation_can_start_with_the_assistant(
+    browser: Browser, model: FakeModel
+) -> None:
+    database = Settings().database_url.get_secret_value()
+    async with await psycopg.AsyncConnection.connect(database) as connection:
+        await connection.execute(
+            "INSERT INTO conversations (id) VALUES (%s)", [browser.conversation]
+        )
+    await PostgresConversations(database).save_answer(
+        UUID(browser.conversation), [AssistantMessage(text="Welcome.", calls=[])]
+    )
+    model.replies = [["Yes."]]
+
+    before = await browser.snapshot()
+    await browser.send_and_wait()
+    after = await browser.snapshot()
+
+    welcome = {"role": "assistant", "text": "Welcome."}
+    assert before.data["messages"] == [welcome]
+    assert after.data["messages"] == [
+        welcome,
+        {"role": "user", "text": "Can I bring my dog?"},
+        {"role": "assistant", "text": "Yes."},
+    ]
+
+
+@pytest.mark.parametrize(
+    "conversation",
+    [[], [AssistantMessage(text="Welcome.", calls=[])]],
+    ids=["empty", "only the assistant"],
+)
+async def test_the_agent_does_not_look_for_the_date_in_the_messages(
+    definition: AgentDefinition, model: FakeModel, conversation: list[Message]
+) -> None:
+    model.replies = [["Hello."]]
+    answering = build_agent(definition, Settings().anthropic_api_key)
+
+    pieces = [piece async for piece in answering.answer(conversation, date(2026, 12, 29))]
+
+    assert pieces == ["Hello.", AssistantMessage(text="Hello.", calls=[])]
 
 
 async def test_goes_on_after_the_server_restarts(
@@ -347,10 +394,10 @@ async def test_goes_on_after_the_server_restarts(
 
     async with serve(create_app(Settings(), definition)) as url:
         before = Browser(url)
-        [*_, last] = await before.ask_and_wait()
+        [*_, last] = await before.send_and_wait()
     async with serve(create_app(Settings(), definition)) as url:
         after = Browser(url, before.conversation)
-        await after.ask_and_wait("And two dogs?")
+        await after.send_and_wait("And two dogs?")
         # An id from before the restart is not taken for one of the new events.
         async with after.events(last.id) as events:
             snapshot = await anext(events)
@@ -359,9 +406,9 @@ async def test_goes_on_after_the_server_restarts(
     texts = [message["text"] for message in snapshot.data["messages"]]
     assert texts == ["Can I bring my dog?", "Yes.", "And two dogs?", "No."]
     # The model still has the whole conversation, with the action and its output.
-    _, answered, asked_again = (request["messages"] for request in model.requests)
-    assert asked_again[: len(answered)] == answered
-    assert "Yes." in json.dumps(asked_again[len(answered)])
+    _, answered, next_messages = (request["messages"] for request in model.requests)
+    assert next_messages[: len(answered)] == answered
+    assert "Yes." in json.dumps(next_messages[len(answered)])
 
 
 async def test_starts_over_when_the_events_are_no_longer_kept(
@@ -370,7 +417,7 @@ async def test_starts_over_when_the_events_are_no_longer_kept(
     monkeypatch.setattr("chat.service.events.SECONDS_KEPT", 0.2)
     model.replies = [["Yes, ", "it can stay."]]
 
-    first, *_ = await browser.ask_and_wait()
+    first, *_ = await browser.send_and_wait()
     await asyncio.sleep(0.3)
     async with browser.events(first.id) as events:
         event = await anext(events)
@@ -384,13 +431,13 @@ async def test_gives_one_answer_at_a_time(browser: Browser, model: FakeModel) ->
 
     async with browser.events() as events:
         await anext(events)
-        answers = await asyncio.gather(browser.ask(), browser.ask())
+        answers = await asyncio.gather(browser.send(), browser.send())
         rest.set()
         await until_the_end(events)
-    await browser.ask_and_wait("And two dogs?")
+    await browser.send_and_wait("And two dogs?")
 
     assert sorted(answers) == [202, 409]
-    # The question that was not accepted is not in the conversation.
+    # The message that was not accepted is not in the conversation.
     assert [message["role"] for message in model.requests[-1]["messages"]] == [
         "user",
         "assistant",
@@ -404,19 +451,19 @@ async def test_gives_one_answer_at_a_time(browser: Browser, model: FakeModel) ->
     ids=["empty", "too long", "page too long"],
 )
 async def test_does_not_accept_a_wrong_message(browser: Browser, text: str, page: str) -> None:
-    assert await browser.ask(text, page) == 422
+    assert await browser.send(text, page) == 422
     assert (await browser.snapshot()).data["messages"] == []
 
 
 @pytest.mark.parametrize("replies", [[], [[]]], ids=["refused", "empty"])
-async def test_an_answer_that_fails_can_be_asked_again(
+async def test_another_message_can_follow_an_answer_that_fails(
     browser: Browser, model: FakeModel, replies: list[Any]
 ) -> None:
     model.replies = replies
 
-    failed = await browser.ask_and_wait()
+    failed = await browser.send_and_wait()
     model.replies = [["Yes."]]
-    answered = await browser.ask_and_wait("Can I bring it?")
+    answered = await browser.send_and_wait("Can I bring it?")
 
     assert [(event.name, event.data) for event in failed] == [("failed", {})]
     assert answered[-1].name == "done"
@@ -431,9 +478,9 @@ async def test_the_models_key_goes_only_to_the_model(
     key = Settings().anthropic_api_key.get_secret_value()
 
     # Once refused and once answered.
-    events = await browser.ask_and_wait()
+    events = await browser.send_and_wait()
     model.replies = [["Yes."]]
-    events += [*await browser.ask_and_wait(), await browser.snapshot()]
+    events += [*await browser.send_and_wait(), await browser.snapshot()]
 
     [headers, _] = model.headers
     assert len([name for name, value in headers.items() if key in value]) == 1

@@ -50,7 +50,7 @@ class AgentDefinition:
     """What the model is told besides what every agent is told."""
 
 
-class Question(BaseModel):
+class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     text: str
     sent_at: datetime
@@ -65,7 +65,7 @@ class ActionCall(BaseModel):
     input: dict[str, JsonValue]
 
 
-class Answer(BaseModel):
+class AssistantMessage(BaseModel):
     role: Literal["assistant"] = "assistant"
     text: str
     calls: list[ActionCall]
@@ -79,14 +79,14 @@ class ActionResult(BaseModel):
     output: str
 
 
-type Message = Question | Answer | ActionResult
+type Message = UserMessage | AssistantMessage | ActionResult
 
 
 class ConversationStore(Protocol):
     async def load(self, conversation: UUID) -> list[Message]:
         """Gives its messages in order, or none if it has not started."""
 
-    async def add_question(self, conversation: UUID, question: Question) -> None:
-        """Starts the conversation too, if this is its first question."""
+    async def add_user_message(self, conversation: UUID, message: UserMessage) -> None:
+        """Starts the conversation too, if this is its first message."""
 
     async def save_answer(self, conversation: UUID, messages: list[Message]) -> None: ...
