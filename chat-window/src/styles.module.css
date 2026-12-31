@@ -1,0 +1,75 @@
+.open,
+.window {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  border: 1px solid #ccc;
+  background: #fff;
+}
+
+.open {
+  margin: 16px;
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 100%);
+  height: min(600px, 100dvh);
+}
+
+.open,
+.window button,
+.window textarea {
+  min-height: 44px;
+  padding: 8px;
+  font: inherit;
+}
+
+.close {
+  align-self: flex-end;
+}
+
+/* Reversed, so that the scroll starts at the end and stays there as an answer grows. */
+.log {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  overflow-y: auto;
+  padding: 0 16px;
+  overflow-wrap: anywhere;
+}
+
+.log > div {
+  margin-bottom: auto;
+}
+
+.question {
+  margin-left: 32px;
+  padding: 8px;
+  background: #eee;
+  white-space: pre-wrap;
+}
+
+.answer table {
+  display: block;
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+.answer :is(th, td) {
+  padding: 4px 8px;
+  border: 1px solid #ccc;
+}
+
+.form {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+}
+
+.form textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+}

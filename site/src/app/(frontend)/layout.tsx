@@ -1,8 +1,8 @@
-import { ChatWindow } from 'chat-window'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
+import { Chat } from './chat'
 import { getHotel } from './content'
 import './styles.css'
 
@@ -16,6 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const hotel = await getHotel()
+  const chatUrl = process.env.CHAT_URL
 
   return (
     <html lang="en">
@@ -36,7 +37,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <p>{hotel.email}</p>
           <p>This is a demo: the hotel does not exist.</p>
         </footer>
-        <ChatWindow />
+        {chatUrl && <Chat url={chatUrl} />}
       </body>
     </html>
   )

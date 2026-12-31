@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "description": "The chat window that the site imports",
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": "./src/chat-window.tsx",
+  "dependencies": {
+    "react": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4"
+  },
   "private": true
 }
