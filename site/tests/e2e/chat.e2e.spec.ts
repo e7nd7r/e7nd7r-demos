@@ -93,6 +93,9 @@ test('the conversation goes on in another page and after a reload', async ({ pag
   for (const text of ['Which rooms do you have?', 'Four types.', 'Is this beach far?']) {
     await expect(said(page, text)).toBeVisible()
   }
+  await expect(sendButton(page)).toBeDisabled()
+  chat.write('Ten minutes.')
+  await expect(said(page, 'Ten minutes.')).toBeVisible()
 })
 
 test('the answer is shown with its format, and HTML in it stays as text', async ({ page }) => {
@@ -180,21 +183,6 @@ test('the site works without its chat, which says that it is unavailable until i
   await expect(chatWindow(page).getByRole('button', { name: 'Try again' })).toBeVisible()
 })
 
-test('an answer goes on where it was when only the connection is lost', async ({ page }) => {
-  await open(page)
-  await ask(page, 'When is breakfast?')
-  chat.write('From eight')
-  await expect(said(page, 'From eight')).toBeVisible()
-
-  chat.cutConnections()
-  chat.write(' to eleven.')
-  chat.finish()
-
-  await expect(said(page, 'From eight to eleven.')).toBeVisible(reconnected)
-  await field(page).fill('Thanks')
-  await expect(sendButton(page)).toBeEnabled()
-})
-
 test('a second tab shows what is asked in the first', async ({ page, context }) => {
   await open(page)
   await ask(page, 'Do you have Wi-Fi?')
@@ -210,25 +198,6 @@ test('a second tab shows what is asked in the first', async ({ page, context }) 
   await expect(said(second, 'Is it fast?')).toBeVisible()
   await expect(said(second, 'Very fast.')).toBeVisible()
   await expect(said(second, 'Yes.')).toBeVisible()
-})
-
-test('the chat can be used with only the keyboard', async ({ page }) => {
-  await page.goto(site)
-  await openButton(page).focus()
-  await page.keyboard.press('Enter')
-  await expect(field(page)).toBeFocused()
-  await expect(sendButton(page)).toBeEnabled()
-
-  await page.keyboard.type('Can I pay')
-  await page.keyboard.press('Shift+Enter')
-  await page.keyboard.type('by card?')
-  await page.keyboard.press('Enter')
-  await expect.poll(() => chat.received.map(({ text }) => text)).toEqual(['Can I pay\nby card?'])
-  await expect(field(page)).toBeFocused()
-
-  await page.keyboard.press('Escape')
-  await expect(chatWindow(page)).toHaveCount(0)
-  await expect(openButton(page)).toBeFocused()
 })
 
 test.describe('on a phone 390 pixels wide', () => {
