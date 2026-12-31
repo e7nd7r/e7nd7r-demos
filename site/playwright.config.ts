@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test'
  */
 import 'dotenv/config'
 
+import { chatUrl } from './tests/helpers/chatServer'
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
@@ -33,13 +35,24 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], channel: 'chromium' },
     },
   ],
-  webServer: {
-    // A production build, because `pnpm dev` renders on every request even a page that a build
-    // would keep as it was when it was built.
-    command: 'pnpm build && pnpm start',
-    timeout: 180_000,
-    // A server that is already running may be an older build.
-    reuseExistingServer: false,
-    url: 'http://localhost:3000',
-  },
+  // Started one after the other, so the second one uses the build of the first.
+  webServer: [
+    {
+      // A production build, because `pnpm dev` renders on every request even a page that a build
+      // would keep as it was when it was built.
+      command: 'pnpm build && pnpm start',
+      // Only the tests of the chat start one there: for the others, the chat is down.
+      env: { CHAT_URL: chatUrl },
+      timeout: 180_000,
+      // A server that is already running may be an older build.
+      reuseExistingServer: false,
+      url: 'http://localhost:3000',
+    },
+    {
+      command: 'pnpm start --port 3200',
+      env: { CHAT_URL: '' },
+      reuseExistingServer: false,
+      url: 'http://localhost:3200',
+    },
+  ],
 })
