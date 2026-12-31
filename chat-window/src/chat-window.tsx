@@ -115,7 +115,6 @@ export function ChatWindow({ chatUrl, page }: Props) {
           aria-label="Message"
           autoFocus
           maxLength={2000}
-          rows={2}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={sendWithEnter}

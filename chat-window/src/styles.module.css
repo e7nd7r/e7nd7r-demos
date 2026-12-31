@@ -37,7 +37,6 @@
   flex-direction: column-reverse;
   overflow-y: auto;
   padding: 0 16px;
-  overflow-wrap: anywhere;
 }
 
 .log > div {
@@ -54,7 +53,6 @@
 .answer table {
   display: block;
   overflow-x: auto;
-  overflow-wrap: normal;
 }
 
 .answer :is(th, td) {
@@ -70,6 +68,5 @@
 
 .form textarea {
   flex: 1;
-  min-width: 0;
   resize: none;
 }
