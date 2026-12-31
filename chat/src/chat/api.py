@@ -39,7 +39,7 @@ async def events(
 @router.post("/conversations/{id}/messages", status_code=status.HTTP_202_ACCEPTED)
 async def add_message(id: UUID, message: NewMessage, service: Service) -> None:
     try:
-        await service.ask(id, message.text, message.ui.page)
+        await service.add_message(id, message.text, message.ui.page)
     except StillAnswering as error:
         raise HTTPException(status.HTTP_409_CONFLICT, "Still answering") from error
 
