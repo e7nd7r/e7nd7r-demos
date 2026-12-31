@@ -98,11 +98,14 @@ test('the conversation goes on in another page and after a reload', async ({ pag
   await expect(said(page, 'Ten minutes.')).toBeVisible()
 })
 
-test('the answer is shown with its format, and HTML in it stays as text', async ({ page }) => {
+test('the answer is shown with its format, without images, and HTML in it stays as text', async ({
+  page,
+}) => {
   await open(page)
   await ask(page, 'What do you offer?')
   chat.write('**Two** things:\n\n- Breakfast\n- Surf\n\n')
   chat.write('| Room | Price |\n| :- | -: |\n| Suite | $240 |\n\n')
+  chat.write('![A photo](https://photos.example/1.png)\n\n')
   chat.write('See [the menu](https://menu.example/). <img src="/x" alt="injected">')
 
   const answer = chatWindow(page)
@@ -114,7 +117,7 @@ test('the answer is shown with its format, and HTML in it stays as text', async 
     'https://menu.example/',
   )
   await expect(answer).toContainText('alt="injected"')
-  await expect(answer.getByRole('img', { name: 'injected' })).toHaveCount(0)
+  await expect(answer.getByRole('img')).toHaveCount(0)
 })
 
 test('the question can be tried again when its answer fails', async ({ page }) => {

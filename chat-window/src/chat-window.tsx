@@ -87,7 +87,10 @@ export function ChatWindow({ chatUrl, page }: Props) {
               </p>
             ) : (
               <div key={index} className={styles.answer}>
-                <Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown>
+                {/* The browser would call the address of an image without a click. */}
+                <Markdown remarkPlugins={[remarkGfm]} disallowedElements={['img']}>
+                  {text}
+                </Markdown>
               </div>
             ),
           )}
