@@ -53,6 +53,12 @@ class AgentDefinition:
 class UserMessage(BaseModel):
     role: Literal["user"] = "user"
     text: str
+
+
+class MessageDetails(BaseModel):
+    """What the application tells the model about the message of the user before it."""
+
+    role: Literal["app"] = "app"
     sent_at: datetime
     """In the time zone of the agent."""
     page: str
@@ -79,14 +85,16 @@ class ActionResult(BaseModel):
     output: str
 
 
-type Message = UserMessage | AssistantMessage | ActionResult
+type Message = UserMessage | MessageDetails | AssistantMessage | ActionResult
 
 
 class ConversationStore(Protocol):
     async def load(self, conversation: UUID) -> list[Message]:
         """Gives its messages in order, or none if it has not started."""
 
-    async def add_user_message(self, conversation: UUID, message: UserMessage) -> None:
-        """Starts the conversation too, if this is its first message."""
+    async def add_user_message(
+        self, conversation: UUID, message: UserMessage, details: MessageDetails
+    ) -> None:
+        """Saves both or neither. Starts the conversation too, if this is its first message."""
 
     async def save_answer(self, conversation: UUID, messages: list[Message]) -> None: ...

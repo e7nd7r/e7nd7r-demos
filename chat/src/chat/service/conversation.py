@@ -11,7 +11,13 @@ from pydantic import JsonValue
 
 from chat.service.agent import Agent
 from chat.service.events import Event, EventLog
-from chat.service.ports import AssistantMessage, ConversationStore, Message, UserMessage
+from chat.service.ports import (
+    AssistantMessage,
+    ConversationStore,
+    Message,
+    MessageDetails,
+    UserMessage,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,8 +59,8 @@ class Conversations:
         async with live.saving:
             if live.answer_after is not None:
                 raise StillAnswering
-            message = UserMessage(text=text, sent_at=sent_at, page=page)
-            await self._store.add_user_message(conversation, message)
+            details = MessageDetails(sent_at=sent_at, page=page)
+            await self._store.add_user_message(conversation, UserMessage(text=text), details)
             live.answer_after = live.log.last
         answer = asyncio.create_task(self._answer(conversation, live, sent_at.date()))
         self._answers.add(answer)
