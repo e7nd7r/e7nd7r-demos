@@ -8,15 +8,18 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, tzinfo
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
+import psycopg
 import pytest
 from pydantic import BaseModel, JsonValue
 from servers import Call, FakeModel, serve
 
+from chat.builder import build_agent
 from chat.main import agent, create_app
-from chat.service.ports import Action, ActionFailed, AgentDefinition
+from chat.postgres import PostgresConversations
+from chat.service.ports import Action, ActionFailed, AgentDefinition, Answer, Message
 from chat.settings import Settings
 
 pytestmark = pytest.mark.anyio
@@ -338,6 +341,48 @@ async def test_a_reload_shows_the_same_conversation(browser: Browser, model: Fak
     assert answer == "Let me check.\n\nYes, it can."
     assert at_the_end.data["messages"] == [question, {"role": "assistant", "text": answer}]
     assert not at_the_end.data["answering"]
+
+
+async def test_a_conversation_can_start_with_the_assistant(
+    browser: Browser, model: FakeModel
+) -> None:
+    database = Settings().database_url.get_secret_value()
+    async with await psycopg.AsyncConnection.connect(database) as connection:
+        await connection.execute(
+            "INSERT INTO conversations (id) VALUES (%s)", [browser.conversation]
+        )
+    await PostgresConversations(database).save_answer(
+        UUID(browser.conversation), [Answer(text="Welcome.", calls=[])]
+    )
+    model.replies = [["Yes."]]
+
+    before = await browser.snapshot()
+    await browser.ask_and_wait()
+    after = await browser.snapshot()
+
+    welcome = {"role": "assistant", "text": "Welcome."}
+    assert before.data["messages"] == [welcome]
+    assert after.data["messages"] == [
+        welcome,
+        {"role": "user", "text": "Can I bring my dog?"},
+        {"role": "assistant", "text": "Yes."},
+    ]
+
+
+@pytest.mark.parametrize(
+    "conversation",
+    [[], [Answer(text="Welcome.", calls=[])]],
+    ids=["empty", "only the assistant"],
+)
+async def test_the_agent_needs_no_message_of_the_user(
+    definition: AgentDefinition, model: FakeModel, conversation: list[Message]
+) -> None:
+    model.replies = [["Hello."]]
+    answering = build_agent(definition, Settings().anthropic_api_key)
+
+    pieces = [piece async for piece in answering.answer(conversation)]
+
+    assert pieces == ["Hello.", Answer(text="Hello.", calls=[])]
 
 
 async def test_goes_on_after_the_server_restarts(
