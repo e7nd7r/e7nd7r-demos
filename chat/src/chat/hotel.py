@@ -28,7 +28,7 @@ class Room(BaseModel):
 
     id: int
     name: str
-    pricePerNight: int
+    price_per_night: int = Field(alias="pricePerNight")
     capacity: int
 
 
@@ -59,24 +59,24 @@ async def calculate_stay(payload: Payload, stay: Stay) -> JsonValue:
     except ValidationError as error:
         raise ActionFailed("The data of the rooms is not complete.") from error
     by_id = {room.id: room for room in rooms}
-    for id in stay.room_ids:
-        if id not in by_id:
-            raise ActionFailed(f"There is no room {id}.")
+    for room_id in stay.room_ids:
+        if room_id not in by_id:
+            raise ActionFailed(f"There is no room {room_id}.")
 
-    chosen = [by_id[id] for id in stay.room_ids]
-    cheapest = min(room.pricePerNight for room in chosen)
+    chosen = [by_id[room_id] for room_id in stay.room_ids]
+    cheapest = min(room.price_per_night for room in chosen)
     output: list[JsonValue] = []
     for room in chosen:
-        difference = room.pricePerNight - cheapest
+        difference = room.price_per_night - cheapest
         numbers: dict[str, JsonValue] = {
             "id": room.id,
             "name": room.name,
-            "price_per_night": room.pricePerNight,
+            "price_per_night": room.price_per_night,
             "difference_per_night": difference,
         }
         if nights is not None:
             numbers["nights"] = nights
-            numbers["total"] = room.pricePerNight * nights
+            numbers["total"] = room.price_per_night * nights
             numbers["difference_in_total"] = difference * nights
         if stay.people is not None:
             numbers["people_fit"] = stay.people <= room.capacity
