@@ -27,8 +27,12 @@ from chat.service.ports import (
     ActionResult,
     AssistantMessage,
     Message,
+    MessageDetails,
     UserMessage,
 )
+
+FAILED = "(This answer failed.)"
+"""What the model gets in place of the answer that a message never got."""
 
 
 class State(MessagesState):
@@ -57,10 +61,7 @@ class Agent:
         self, conversation: list[Message], today: date
     ) -> AsyncIterator[str | Message]:
         """Gives each piece of text as the model writes it, and each message once it is complete."""
-        state = State(
-            messages=[_to_langchain(message) for message in conversation],
-            today=today,
-        )
+        state = State(messages=_prompt(conversation), today=today)
         async for part in self._graph.astream(
             state, stream_mode=["messages", "updates"], version="v2"
         ):
@@ -107,6 +108,16 @@ def _reason(error: ActionFailed | ToolInvocationError) -> str:
     return str(error)
 
 
+def _prompt(conversation: list[Message]) -> list[AnyMessage]:
+    messages: list[AnyMessage] = []
+    for message in conversation:
+        # Claude refuses a system message that is followed by one of the user.
+        if isinstance(message, UserMessage) and messages and messages[-1].type == "system":
+            messages.append(AIMessage(FAILED))
+        messages.append(_to_langchain(message))
+    return messages
+
+
 def _to_langchain(message: Message) -> AnyMessage:
     match message:
         case AssistantMessage():
@@ -118,8 +129,12 @@ def _to_langchain(message: Message) -> AnyMessage:
         case ActionResult():
             return ToolMessage(message.output, tool_call_id=message.call)
         case UserMessage():
+            return HumanMessage(message.text)
+        case MessageDetails():
             sent_at = message.sent_at.strftime("%A %Y-%m-%d %H:%M")
-            return HumanMessage(f"{sent_at}\nPage: {message.page}\n\n{message.text}")
+            return SystemMessage(
+                f"The visitor's message was sent on {sent_at}, from the page {message.page}."
+            )
 
 
 def _from_langchain(message: AnyMessage) -> Message:

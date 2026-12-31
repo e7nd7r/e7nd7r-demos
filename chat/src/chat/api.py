@@ -20,11 +20,12 @@ type Service = Annotated[Conversations, Depends(conversations)]
 
 
 class Ui(BaseModel):
-    page: Annotated[str, Field(max_length=2000)]
+    # Only a path, because it reaches the model in a message that the model trusts.
+    page: Annotated[str, Field(pattern=r"^/[A-Za-z0-9/_-]*$", max_length=100)]
 
 
 class NewMessage(BaseModel):
-    text: Annotated[str, Field(min_length=1, max_length=2000)]
+    text: Annotated[str, Field(pattern=r"\S", max_length=2000)]
     ui: Ui
 
 

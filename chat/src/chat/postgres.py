@@ -5,7 +5,7 @@ from psycopg.rows import scalar_row
 from psycopg.types.json import Jsonb
 from pydantic import TypeAdapter
 
-from chat.service.ports import Message, UserMessage
+from chat.service.ports import Message, MessageDetails, UserMessage
 
 MESSAGES: TypeAdapter[list[Message]] = TypeAdapter(list[Message])
 
@@ -23,12 +23,15 @@ class PostgresConversations:
             )
             return MESSAGES.validate_python(await rows.fetchall())
 
-    async def add_user_message(self, conversation: UUID, message: UserMessage) -> None:
+    async def add_user_message(
+        self, conversation: UUID, message: UserMessage, details: MessageDetails
+    ) -> None:
         async with await AsyncConnection.connect(self._url) as connection:
             await connection.execute(
                 "INSERT INTO conversations (id) VALUES (%s) ON CONFLICT DO NOTHING", [conversation]
             )
             await self._add(connection, conversation, message)
+            await self._add(connection, conversation, details)
 
     async def save_answer(self, conversation: UUID, messages: list[Message]) -> None:
         async with await AsyncConnection.connect(self._url) as connection:
