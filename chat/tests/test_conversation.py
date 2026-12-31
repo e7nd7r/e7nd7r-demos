@@ -485,6 +485,7 @@ async def test_gives_one_answer_at_a_time(browser: Browser, model: FakeModel) ->
     ("text", "page"),
     [
         ("", "/"),
+        (" \n ", "/"),
         ("a" * 2001, "/"),
         ("Hello", ""),
         ("Hello", "rooms"),
@@ -497,6 +498,7 @@ async def test_gives_one_answer_at_a_time(browser: Browser, model: FakeModel) ->
     ],
     ids=[
         "empty",
+        "blank",
         "too long",
         "page empty",
         "page without a slash",
@@ -511,6 +513,10 @@ async def test_gives_one_answer_at_a_time(browser: Browser, model: FakeModel) ->
 async def test_does_not_accept_a_wrong_message(browser: Browser, text: str, page: str) -> None:
     assert await browser.send(text, page) == 422
     assert (await browser.snapshot()).data["messages"] == []
+
+
+async def test_accepts_a_text_with_line_breaks(browser: Browser) -> None:
+    assert await browser.send("Hello.\n\nCan I bring my dog?") == 202
 
 
 @pytest.mark.parametrize("page", ["/", "/rooms/Suite_2-b", "/" + "a" * 99])

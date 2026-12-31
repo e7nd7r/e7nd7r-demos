@@ -25,7 +25,7 @@ class Ui(BaseModel):
 
 
 class NewMessage(BaseModel):
-    text: Annotated[str, Field(min_length=1, max_length=2000)]
+    text: Annotated[str, Field(pattern=r"\S", max_length=2000)]
     ui: Ui
 
 
