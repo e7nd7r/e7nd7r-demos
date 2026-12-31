@@ -206,7 +206,7 @@ async def test_each_question_keeps_its_date_when_midnight_passes(
     await browser.ask_and_wait("And two dogs?")
 
     before, after = (request["messages"] for request in model.requests)
-    assert "Tuesday 2026-12-29 23:59" in json.dumps(before[0])
+    assert r"Tuesday 2026-12-29 23:59\nPage: " in json.dumps(before[0])
     assert after[0] == before[0]
     assert "Wednesday 2026-12-30 00:01" in json.dumps(after[-1])
 

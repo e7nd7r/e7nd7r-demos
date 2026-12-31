@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import datetime
 from typing import Any, Literal, Protocol
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -53,14 +53,10 @@ class AgentDefinition:
 class Question(BaseModel):
     role: Literal["user"] = "user"
     text: str
-    sent_at: str
-    """The date and time as the model reads them, such as `Tuesday 2026-12-29 12:36`."""
+    sent_at: datetime
+    """In the time zone of the agent."""
     page: str
     """The page that the visitor was on."""
-
-    @property
-    def day(self) -> date:
-        return date.fromisoformat(self.sent_at.split()[1])
 
 
 class ActionCall(BaseModel):

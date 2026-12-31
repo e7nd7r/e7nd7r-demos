@@ -49,7 +49,7 @@ class Conversations:
     async def ask(self, conversation: UUID, text: str, page: str) -> None:
         """Saves the question and starts its answer, which arrives as events."""
         live = self._live[conversation]
-        sent_at = datetime.now(self._time_zone).strftime("%A %Y-%m-%d %H:%M")
+        sent_at = datetime.now(self._time_zone)
         async with live.saving:
             if live.answer_after is not None:
                 raise StillAnswering

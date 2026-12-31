@@ -57,7 +57,7 @@ class Agent:
         """Gives each piece of text as the model writes it, and each message once it is complete."""
         state = State(
             messages=[_to_langchain(message) for message in conversation],
-            today=[message.day for message in conversation if isinstance(message, Question)][-1],
+            today=[m.sent_at.date() for m in conversation if isinstance(m, Question)][-1],
         )
         async for part in self._graph.astream(
             state, stream_mode=["messages", "updates"], version="v2"
@@ -116,7 +116,8 @@ def _to_langchain(message: Message) -> AnyMessage:
         case ActionResult():
             return ToolMessage(message.output, tool_call_id=message.call)
         case Question():
-            return HumanMessage(f"{message.sent_at}\nPage: {message.page}\n\n{message.text}")
+            sent_at = message.sent_at.strftime("%A %Y-%m-%d %H:%M")
+            return HumanMessage(f"{sent_at}\nPage: {message.page}\n\n{message.text}")
 
 
 def _from_langchain(message: AnyMessage) -> Message:

@@ -43,6 +43,6 @@ class PostgresConversations:
             {
                 "id": conversation,
                 "role": message.role,
-                "content": Jsonb(message.model_dump(exclude={"role"})),
+                "content": Jsonb(message.model_dump(mode="json", exclude={"role"})),
             },
         )
