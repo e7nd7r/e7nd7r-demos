@@ -86,6 +86,7 @@ class Conversations:
     ) -> None:
         """Saves the message of the user and starts its answer, which arrives as events."""
         live = self._live[conversation]
+        start = time.monotonic()
         sent_at = datetime.now(self._definition.time_zone)
         visitor = hmac.digest(self._visitor_key, address.encode(), "sha256").hex()
         async with live.saving:
@@ -98,7 +99,7 @@ class Conversations:
                 conversation, visitor, UserMessage(text=text), details
             )
             live.answer_after = live.log.last
-        answer = asyncio.create_task(self._answer(conversation, live, text, sent_at))
+        answer = asyncio.create_task(self._answer(conversation, live, text, sent_at, start))
         self._answers.add(answer)
         answer.add_done_callback(self._answers.discard)
 
@@ -123,8 +124,9 @@ class Conversations:
         sent = sum(isinstance(message, UserMessage) for message in messages)
         return sent >= self._definition.messages_per_conversation
 
-    async def _answer(self, conversation: UUID, live: Live, text: str, asked_at: datetime) -> None:
-        start = time.monotonic()
+    async def _answer(
+        self, conversation: UUID, live: Live, text: str, asked_at: datetime, start: float
+    ) -> None:
         first_token: timedelta | None = None
         tokens = Tokens()
         conversation_so_far: list[Message] = []
