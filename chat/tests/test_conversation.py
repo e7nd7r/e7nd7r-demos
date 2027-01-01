@@ -563,18 +563,22 @@ async def test_the_models_key_goes_only_to_the_model(
     assert key not in f"{events}{model.requests}{caplog.text}"
 
 
-async def test_only_the_site_can_call_it_from_a_browser(browser: Browser) -> None:
-    async def allowed(origin: str) -> str | None:
+async def test_only_the_site_can_call_it_from_a_browser(
+    definition: AgentDefinition, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def allowed(url: str, origin: str) -> str | None:
         headers = {
             "Origin": origin,
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type",
         }
         async with httpx.AsyncClient(headers=headers) as client:
-            url = f"{browser.url}/conversations/{browser.conversation}/messages"
-            answer = await client.options(url)
+            answer = await client.options(f"{url}/conversations/{uuid4()}/messages")
             origin_allowed: str | None = answer.headers.get("Access-Control-Allow-Origin")
             return origin_allowed
 
-    assert await allowed(agent.site) == agent.site
-    assert await allowed("https://another.example") is None
+    site = "https://site.example"
+    monkeypatch.setenv("SITE_URL", site)
+    async with serve(create_app(Settings(), definition)) as url:
+        assert await allowed(url, site) == site
+        assert await allowed(url, "https://another.example") is None

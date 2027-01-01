@@ -113,7 +113,6 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
             },
         ),
         days_kept=30,
-        site="http://localhost:3000",
         actions=[
             Action(
                 name="general_information",

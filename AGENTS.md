@@ -15,7 +15,7 @@ pnpm exec playwright install chromium
 
 ## Check
 
-Everything that CI runs. For the site and the chat window: format, lint, build, types, migrations and tests. Port 3000 must be free.
+Everything that CI runs. For the site and the chat window: format, lint, build, types, migrations and tests. Ports 3000, 3200 and 8100 must be free.
 
 ```
 docker compose up -d --wait db

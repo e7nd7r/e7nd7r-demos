@@ -27,6 +27,7 @@ services:
     env_file: site/.env.example
     environment:
       DATABASE_URL: postgresql://site:site@db:5432/site
+      CHAT_URL: http://localhost:${CHAT_PORT:-8000}
     ports:
       - '127.0.0.1:${SITE_PORT:-3000}:3000'
     volumes:
@@ -48,6 +49,7 @@ services:
         required: false
     environment:
       PAYLOAD_URL: http://site:3000
+      SITE_URL: http://localhost:${SITE_PORT:-3000}
       DATABASE_URL: postgresql://site:site@db:5432/chat
     ports:
       - '127.0.0.1:${CHAT_PORT:-8000}:8000'
