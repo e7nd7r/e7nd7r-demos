@@ -5,7 +5,13 @@ from pydantic import ValidationError
 
 from chat.settings import Settings
 
-SECRETS = ["CHAT_API_KEY", "DATABASE_URL", "ANTHROPIC_API_KEY"]
+SECRETS = [
+    "CHAT_API_KEY",
+    "DATABASE_URL",
+    "ANTHROPIC_API_KEY",
+    "TURNSTILE_SECRET_KEY",
+    "VISITOR_KEY",
+]
 
 
 @pytest.fixture(autouse=True)

@@ -16,6 +16,8 @@ def example_values(folder: Path) -> dict[str, str]:
 os.environ |= example_values(CHAT) | os.environ
 # The tests never use a real key.
 os.environ["ANTHROPIC_API_KEY"] = "a-key-that-nobody-may-see"
+# Nor call Cloudflare. Nothing listens there.
+os.environ["TURNSTILE_URL"] = "http://127.0.0.1:1"
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { ChatServer, daysKept } from '../helpers/chatServer'
+import { addTurnstile, siteKey } from '../helpers/turnstile'
 
 const site = 'http://localhost:3000'
 const siteWithoutChat = 'http://localhost:3200'
@@ -9,7 +10,8 @@ const reconnected = { timeout: 15_000 }
 
 let chat: ChatServer
 
-test.beforeEach(async () => {
+test.beforeEach(async ({ context }) => {
+  await addTurnstile(context)
   chat = new ChatServer()
   await chat.start()
 })
@@ -24,6 +26,7 @@ const field = (page: Page) => chatWindow(page).getByRole('textbox', { name: 'Mes
 const sendButton = (page: Page) =>
   chatWindow(page).getByRole('button', { name: 'Send', exact: true })
 const said = (page: Page, text: string) => chatWindow(page).getByText(text, { exact: true })
+const turnstile = (page: Page) => chatWindow(page).getByText('Turnstile')
 const unavailable = (page: Page) => chatWindow(page).getByText(/unavailable/i)
 
 async function open(page: Page, address = '/') {
@@ -154,6 +157,51 @@ test('a message that is not accepted goes back to the text field', async ({ page
   await expect(sendButton(page)).toBeEnabled()
 })
 
+test('only the message that starts a conversation has the token of Turnstile', async ({ page }) => {
+  await open(page)
+  await expect(turnstile(page)).toBeVisible()
+  await ask(page, 'Can I bring my dog?')
+  await expect(turnstile(page)).toHaveCount(0)
+  chat.write('Yes.')
+  chat.finish()
+  await ask(page, 'And two dogs?')
+
+  expect(chat.tokens).toEqual([`${siteKey} 1`, undefined])
+})
+
+test('a conversation that is not accepted can be tried again, with another token', async ({
+  page,
+}) => {
+  await open(page)
+  chat.refusal = 403
+  await field(page).fill('Can I bring my dog?')
+  await sendButton(page).click()
+  await expect(chatWindow(page).getByText(/not accepted/i)).toBeVisible()
+  await expect(field(page)).toHaveValue('Can I bring my dog?')
+
+  // A token works only once.
+  await sendButton(page).click()
+  await expect.poll(() => chat.tokens).toEqual([`${siteKey} 1`, `${siteKey} 2`])
+  await expect.poll(() => chat.received.length).toBe(1)
+})
+
+for (const { limit, status, message } of [
+  { limit: 'conversations of a day', status: 429, message: /today/i },
+  { limit: 'tokens of the month', status: 503, message: /unavailable/i },
+]) {
+  test(`the chat says it when the ${limit} are spent, and keeps what was written`, async ({
+    page,
+  }) => {
+    await open(page)
+    chat.refusal = status
+    await field(page).fill('Can I bring my dog?')
+    await sendButton(page).click()
+
+    await expect(chatWindow(page).getByText(message)).toBeVisible()
+    await expect(field(page)).toHaveValue('Can I bring my dog?')
+  })
+}
+
 test('a message has at most 2,000 characters', async ({ page }) => {
   await open(page)
   await field(page).focus()
@@ -206,6 +254,38 @@ test('a second tab shows what is asked in the first', async ({ page, context }) 
 
 test.describe('on a phone 390 pixels wide', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('a closed conversation offers the form, the contact of the hotel and another conversation', async ({
+    page,
+  }) => {
+    await open(page)
+    await ask(page, 'Can I bring my dog?')
+    chat.write('Yes.')
+    chat.finish()
+    chat.close()
+    const form = chatWindow(page).getByRole('link', { name: /reserv/i })
+    await expect(form).toBeVisible()
+    await page.reload()
+    await openButton(page).tap()
+
+    await expect(said(page, 'Yes.')).toBeVisible()
+    await expect(field(page)).toHaveCount(0)
+    const [phone, email] = await page.getByRole('contentinfo').getByText(/^\+|@/).allTextContents()
+    for (const contact of [phone, email]) {
+      await expect(chatWindow(page)).toContainText(contact)
+    }
+    const another = chatWindow(page).getByRole('button', { name: /new conversation/i })
+    for (const control of [form, another, closeButton(page)]) {
+      await expect(control).toBeInViewport({ ratio: 1 })
+    }
+
+    await form.tap()
+    await expect(page).toHaveURL(`${site}/reservation`)
+    await another.tap()
+    await expect(said(page, 'Yes.')).toHaveCount(0)
+    await ask(page, 'And my cat?')
+    expect(chat.tokens).toEqual([expect.any(String), expect.any(String)])
+  })
 
   test('the chat can be opened, asked, read and closed by touch', async ({ page }) => {
     await page.goto(site)

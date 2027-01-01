@@ -1,4 +1,4 @@
-"""Real servers for the tests: the chat, and a fake of the model's API."""
+"""Real servers for the tests: the chat, and fakes of the model's API and of Turnstile."""
 
 import asyncio
 import json
@@ -48,6 +48,8 @@ class FakeModel:
         self.replies: list[list[str | Call | asyncio.Event]] = []
         self.requests: list[dict[str, Any]] = []
         self.headers: list[dict[str, str]] = []
+        self.usage = {"input_tokens": 1, "output_tokens": 1}
+        """The tokens of each reply, as Claude counts them."""
         self.app = FastAPI()
         self.app.post("/v1/messages")(self._answer)
 
@@ -58,12 +60,30 @@ class FakeModel:
         headers = {"Connection": "close"}
         if not self.replies:
             return JSONResponse({"error": {"type": "authentication_error"}}, 401, headers)
-        reply = _events(self.replies.pop(0))
+        reply = _events(self.replies.pop(0), self.usage)
         return StreamingResponse(reply, headers=headers, media_type="text/event-stream")
 
 
-async def _events(reply: list[str | Call | asyncio.Event]) -> AsyncIterator[str]:
-    usage = {"input_tokens": 1, "output_tokens": 1}
+class FakeTurnstile:
+    """Keeps what it is asked, and answers whether it accepts the visitor."""
+
+    def __init__(self) -> None:
+        self.accepts: bool | None = True
+        """When it is None, it breaks."""
+        self.requests: list[dict[str, str]] = []
+        self.app = FastAPI()
+        self.app.post("/")(self._answer)
+
+    async def _answer(self, request: Request) -> Response:
+        self.requests.append(await request.json())
+        if self.accepts is None:
+            return Response("Broken", 500)
+        return JSONResponse({"success": self.accepts})
+
+
+async def _events(
+    reply: list[str | Call | asyncio.Event], usage: dict[str, int]
+) -> AsyncIterator[str]:
     message = {"id": "msg_1", "type": "message", "role": "assistant", "model": "fake"}
     yield _event("message_start", message={**message, "content": [], "usage": usage})
     for index, piece in enumerate(reply):
