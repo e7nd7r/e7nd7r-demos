@@ -19,3 +19,7 @@ class Settings(BaseSettings):
     # Secret because it has the password.
     database_url: SecretStr
     anthropic_api_key: SecretStr
+    turnstile_url: str = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+    turnstile_secret_key: SecretStr
+    # Of the hash that is saved in place of a visitor's IP address.
+    visitor_key: SecretStr

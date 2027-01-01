@@ -113,6 +113,10 @@ def hotel_agent(payload: Payload) -> AgentDefinition:
             },
         ),
         days_kept=30,
+        messages_per_conversation=30,
+        conversations_per_day=5,
+        monthly_input_tokens=60_000_000,
+        monthly_output_tokens=4_000_000,
         actions=[
             Action(
                 name="general_information",

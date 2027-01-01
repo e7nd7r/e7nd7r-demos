@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal, Protocol
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -43,6 +43,12 @@ class AgentDefinition:
     model: Model
     days_kept: int
     """How long a conversation is kept."""
+    messages_per_conversation: int
+    """Those of the visitor."""
+    conversations_per_day: int
+    """Those that one visitor can start."""
+    monthly_input_tokens: int
+    monthly_output_tokens: int
     actions: list[Action[Any]]
     instructions: list[str]
     """What the model is told besides what every agent is told."""
@@ -86,13 +92,51 @@ class ActionResult(BaseModel):
 type Message = UserMessage | MessageDetails | AssistantMessage | ActionResult
 
 
+class Tokens(BaseModel):
+    input: int = 0
+    """The cached ones too."""
+    cached: int = 0
+    output: int = 0
+
+
+class Record(BaseModel):
+    """How the answer to a question went."""
+
+    asked_at: datetime
+    question: str
+    answer: str
+    time_to_first_token: timedelta | None
+    """None if the answer failed before its first word."""
+    total_time: timedelta
+    tokens: Tokens
+    model: str
+    tools: list[str]
+    result: Literal["answered", "failed"]
+
+
+class VisitorCheck(Protocol):
+    async def accepts(self, token: str) -> bool:
+        """Tells whether the token shows that the visitor is not a bot."""
+
+
 class ConversationStore(Protocol):
     async def load(self, conversation: UUID) -> list[Message]:
         """Gives its messages in order, or none if it has not started."""
 
     async def add_user_message(
-        self, conversation: UUID, message: UserMessage, details: MessageDetails
+        self, conversation: UUID, visitor: str, message: UserMessage, details: MessageDetails
     ) -> None:
         """Saves both or neither. Starts the conversation too, if this is its first message."""
 
-    async def save_answer(self, conversation: UUID, messages: list[Message]) -> None: ...
+    async def save_answer(
+        self, conversation: UUID, messages: list[Message], record: Record
+    ) -> None:
+        """Saves the answer, without messages if it failed, and adds its tokens to the month."""
+
+    async def started_today(self, visitor: str) -> int:
+        """Gives how many conversations the visitor has started today."""
+
+    async def tokens_this_month(self) -> Tokens: ...
+
+    async def delete_older_than(self, days: int) -> None:
+        """Deletes the conversations that started before that, with their records."""
