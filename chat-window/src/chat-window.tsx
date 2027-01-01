@@ -1,6 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -55,6 +62,13 @@ export function ChatWindow({ chatUrl, page, siteKey, children }: Props) {
     log.current?.scrollTo(0, 0)
   }, [messages.length])
 
+  // The text field goes away with the focus in it, and the keyboard would lose its place.
+  useEffect(() => {
+    if (view === 'open' && ended && document.activeElement === document.body) {
+      log.current?.focus()
+    }
+  }, [view, ended])
+
   function send(text: string) {
     // The button that was pressed is disabled or goes away, and the focus would be lost with it.
     field.current?.focus()
@@ -69,6 +83,11 @@ export function ChatWindow({ chatUrl, page, siteKey, children }: Props) {
       // Before what the visitor has typed in the meantime.
       setDraft((typed) => (typed ? `${draft}\n${typed}` : draft))
     }
+  }
+
+  /** On a phone, the window would cover the page that the link opens. */
+  function closeWithLink({ target }: MouseEvent) {
+    if ((target as Element).closest('a')) setView('closed')
   }
 
   function sendWithEnter(event: KeyboardEvent) {
@@ -132,12 +151,14 @@ export function ChatWindow({ chatUrl, page, siteKey, children }: Props) {
           )}
           {refusal !== undefined && <p>{refusalText(refusal)}</p>}
           {unavailable && <p>The chat is unavailable.</p>}
-          {checking && <p>Checking that you are not a bot…</p>}
+          {checking && (
+            <p>You can send a message once Cloudflare has checked that you are not a bot.</p>
+          )}
           {starting && <Turnstile siteKey={siteKey} onToken={setToken} />}
           {ended && (
             <>
               <p>This conversation has reached its limit of messages.</p>
-              {children}
+              <div onClick={closeWithLink}>{children}</div>
               <button onClick={() => conversation.startAnother()}>Start a new conversation</button>
             </>
           )}

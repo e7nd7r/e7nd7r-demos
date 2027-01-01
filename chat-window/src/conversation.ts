@@ -35,6 +35,8 @@ function conversationId() {
 export class Conversation {
   private state = emptyConversation
   private events?: EventSource
+  /** Kept here too, because another tab can change the one that the browser keeps. */
+  private id?: string
 
   constructor(
     private readonly chatUrl: string,
@@ -44,8 +46,9 @@ export class Conversation {
   /** Asks for the saved conversation, and follows what happens in it from then on. */
   connect() {
     this.disconnect()
+    this.id ??= conversationId()
     // When the connection is lost it connects again by itself, and goes on where it was.
-    const events = new EventSource(`${this.chatUrl}/conversations/${conversationId()}/events`)
+    const events = new EventSource(`${this.chatUrl}/conversations/${this.id}/events`)
     this.events = events
     events.onopen = () => this.change({ unavailable: false })
     events.onerror = () => this.change({ unavailable: true })
@@ -68,6 +71,7 @@ export class Conversation {
   /** Leaves this conversation and begins another. */
   startAnother() {
     localStorage.removeItem('chat-conversation')
+    this.id = undefined
     this.change(emptyConversation)
     this.connect()
   }
@@ -81,7 +85,7 @@ export class Conversation {
       answering: true,
       refusal: undefined,
     })
-    const status = await fetch(`${this.chatUrl}/conversations/${conversationId()}/messages`, {
+    const status = await fetch(`${this.chatUrl}/conversations/${this.id}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text, ui: { page }, turnstile }),
