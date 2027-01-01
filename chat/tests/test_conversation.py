@@ -717,11 +717,13 @@ async def test_does_not_start_when_turnstile_does_not_accept_the_visitor(
 
 
 async def test_each_question_leaves_a_record_and_adds_its_tokens_to_the_month(
-    browser: Browser, model: FakeModel
+    browser: Browser, model: FakeModel, turnstile: FakeTurnstile
 ) -> None:
     def monthly() -> Any:
         return sql("SELECT sum(input), sum(cached), sum(output) FROM monthly_tokens")
 
+    # The visitor waits for it too.
+    turnstile.seconds = 0.2
     # The second answer fails after its action.
     model.replies = [
         ["Let me check.", Call("pets", {"kilos": 9})],
@@ -742,7 +744,7 @@ async def test_each_question_leaves_a_record_and_adds_its_tokens_to_the_month(
 
     records = await sql(
         "SELECT question, answer, input, cached, output, model, tools, result, "
-        "time_to_first_token > interval '0' AND time_to_first_token < total_time "
+        "time_to_first_token > interval '0.2 seconds' AND time_to_first_token < total_time "
         "FROM question_records WHERE conversation = %s ORDER BY asked_at",
         browser.conversation,
     )

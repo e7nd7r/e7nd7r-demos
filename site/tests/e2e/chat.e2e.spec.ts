@@ -26,6 +26,8 @@ const field = (page: Page) => chatWindow(page).getByRole('textbox', { name: 'Mes
 const sendButton = (page: Page) =>
   chatWindow(page).getByRole('button', { name: 'Send', exact: true })
 const said = (page: Page, text: string) => chatWindow(page).getByText(text, { exact: true })
+const anotherButton = (page: Page) =>
+  chatWindow(page).getByRole('button', { name: /new conversation/i })
 const turnstile = (page: Page) => chatWindow(page).getByText('Turnstile')
 const unavailable = (page: Page) => chatWindow(page).getByText(/unavailable/i)
 
@@ -252,6 +254,29 @@ test('a second tab shows what is asked in the first', async ({ page, context }) 
   await expect(said(second, 'Yes.')).toBeVisible()
 })
 
+test('a new conversation in a second tab leaves the one of the first as it is', async ({
+  page,
+  context,
+}) => {
+  await open(page)
+  await ask(page, 'Can I bring my dog?')
+  chat.write('Yes.')
+  chat.finish()
+  chat.close()
+  const second = await context.newPage()
+  await open(second)
+  await anotherButton(page).click()
+  await ask(page, 'And my cat?')
+  chat.write('Cats too.')
+  chat.finish()
+
+  await anotherButton(second).click()
+  await expect(field(second)).toBeVisible()
+  await ask(page, 'And two cats?')
+
+  await expect(said(page, 'Cats too.')).toBeVisible()
+})
+
 test.describe('on a phone 390 pixels wide', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
@@ -264,7 +289,8 @@ test.describe('on a phone 390 pixels wide', () => {
     chat.finish()
     chat.close()
     const form = chatWindow(page).getByRole('link', { name: /reserv/i })
-    await expect(form).toHaveAttribute('href', '/reservation')
+    await expect(form).toBeVisible()
+    await expect(chatWindow(page).getByRole('log')).toBeFocused()
     await page.reload()
     await openButton(page).tap()
 
@@ -275,12 +301,17 @@ test.describe('on a phone 390 pixels wide', () => {
     for (const contact of [phone, email]) {
       await expect(chatWindow(page)).toContainText(contact)
     }
-    const another = chatWindow(page).getByRole('button', { name: /new conversation/i })
-    for (const control of [form, another, closeButton(page)]) {
+    for (const control of [form, anotherButton(page), closeButton(page)]) {
       await expect(control).toBeInViewport({ ratio: 1 })
     }
 
-    await another.tap()
+    await form.tap()
+    await expect(page).toHaveURL(`${site}/reservation`)
+    await expect(chatWindow(page)).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('textbox').first()).toBeInViewport()
+
+    await openButton(page).tap()
+    await anotherButton(page).tap()
     await expect(said(page, 'Yes.')).toHaveCount(0)
     await ask(page, 'And my cat?')
     expect(chat.tokens).toEqual([expect.any(String), expect.any(String)])

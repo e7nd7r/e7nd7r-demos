@@ -70,12 +70,15 @@ class FakeTurnstile:
     def __init__(self) -> None:
         self.accepts: bool | None = True
         """When it is None, it breaks."""
+        self.seconds = 0.0
+        """How long it takes to answer."""
         self.requests: list[dict[str, str]] = []
         self.app = FastAPI()
         self.app.post("/")(self._answer)
 
     async def _answer(self, request: Request) -> Response:
         self.requests.append(await request.json())
+        await asyncio.sleep(self.seconds)
         if self.accepts is None:
             return Response("Broken", 500)
         return JSONResponse({"success": self.accepts})
