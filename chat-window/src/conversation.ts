@@ -4,8 +4,10 @@ type State = {
   messages: Message[]
   /** An answer is being written, or the question is on its way. */
   answering: boolean
-  /** The last message was not accepted. */
-  refused: boolean
+  /** The status with which the last message was not accepted, or 0 without an answer. */
+  refusal?: number
+  /** It has all the messages that it can have. */
+  closed: boolean
   /** The chat cannot be reached. */
   unavailable: boolean
   /** Known once the chat has sent the conversation. */
@@ -15,11 +17,12 @@ type State = {
 export const emptyConversation: State = {
   messages: [],
   answering: false,
-  refused: false,
+  refusal: undefined,
+  closed: false,
   unavailable: false,
 }
 
-type Snapshot = { messages: Message[]; answering: boolean; days_kept: number }
+type Snapshot = { messages: Message[]; answering: boolean; closed: boolean; days_kept: number }
 
 /** The browser keeps the id, so that a reload goes on with the same conversation. */
 function conversationId() {
@@ -47,11 +50,12 @@ export class Conversation {
     events.onopen = () => this.change({ unavailable: false })
     events.onerror = () => this.change({ unavailable: true })
     events.addEventListener('snapshot', ({ data }) => {
-      const { messages, answering, days_kept }: Snapshot = JSON.parse(data)
-      this.change({ messages, answering, daysKept: days_kept })
+      const { messages, answering, closed, days_kept }: Snapshot = JSON.parse(data)
+      this.change({ messages, answering, closed, daysKept: days_kept })
     })
     events.addEventListener('text', ({ data }) => this.addText(JSON.parse(data).text))
     events.addEventListener('done', () => this.change({ answering: false }))
+    events.addEventListener('closed', () => this.change({ closed: true }))
     // The saved conversation has the question, without what was written of its answer.
     events.addEventListener('failed', () => this.connect())
   }
@@ -61,25 +65,33 @@ export class Conversation {
     this.events = undefined
   }
 
-  /** Tells whether the chat accepted the message. */
-  async send(text: string, page: string) {
+  /** Leaves this conversation and begins another. */
+  startAnother() {
+    localStorage.removeItem('chat-conversation')
+    this.change(emptyConversation)
+    this.connect()
+  }
+
+  /** Tells whether the chat accepted the message. The first one needs Turnstile's token. */
+  async send(text: string, page: string, turnstile?: string) {
     const { messages } = this.state
     // Before the chat accepts it, because the answer can arrive first.
     this.change({
       messages: [...messages, { role: 'user', text }],
       answering: true,
-      refused: false,
+      refusal: undefined,
     })
-    const accepted = await fetch(`${this.chatUrl}/conversations/${conversationId()}/messages`, {
+    const status = await fetch(`${this.chatUrl}/conversations/${conversationId()}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, ui: { page } }),
+      body: JSON.stringify({ text, ui: { page }, turnstile }),
     }).then(
-      (response) => response.ok,
-      () => false,
+      (response) => response.status,
+      () => 0,
     )
+    const accepted = status === 202
     if (!accepted) {
-      this.change({ messages, answering: false, refused: true })
+      this.change({ messages, answering: false, refusal: status })
       // Another tab may be waiting for an answer in this same conversation. Without `events` the
       // window was closed in the meantime.
       if (this.events) this.connect()
