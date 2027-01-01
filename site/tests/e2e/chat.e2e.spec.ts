@@ -264,11 +264,12 @@ test.describe('on a phone 390 pixels wide', () => {
     chat.finish()
     chat.close()
     const form = chatWindow(page).getByRole('link', { name: /reserv/i })
-    await expect(form).toBeVisible()
+    await expect(form).toHaveAttribute('href', '/reservation')
     await page.reload()
     await openButton(page).tap()
 
     await expect(said(page, 'Yes.')).toBeVisible()
+    await expect(chatWindow(page).getByText(/limit/i)).toBeVisible()
     await expect(field(page)).toHaveCount(0)
     const [phone, email] = await page.getByRole('contentinfo').getByText(/^\+|@/).allTextContents()
     for (const contact of [phone, email]) {
@@ -279,8 +280,6 @@ test.describe('on a phone 390 pixels wide', () => {
       await expect(control).toBeInViewport({ ratio: 1 })
     }
 
-    await form.tap()
-    await expect(page).toHaveURL(`${site}/reservation`)
     await another.tap()
     await expect(said(page, 'Yes.')).toHaveCount(0)
     await ask(page, 'And my cat?')

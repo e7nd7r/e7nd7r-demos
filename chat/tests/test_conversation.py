@@ -666,6 +666,11 @@ async def test_answers_nobody_once_the_tokens_of_the_month_are_spent(
     definition: AgentDefinition, model: FakeModel, limit: str
 ) -> None:
     model.replies = [["Yes."]]
+    # Those of another month do not count.
+    await sql(
+        "INSERT INTO monthly_tokens (month, input, cached, output) "
+        "VALUES ('2000-01-01', 60000000, 0, 4000000) ON CONFLICT DO NOTHING"
+    )
 
     limits: dict[str, Any] = {limit: 1}
     async with serve(create_app(Settings(), definition)) as url:
@@ -717,7 +722,12 @@ async def test_each_question_leaves_a_record_and_adds_its_tokens_to_the_month(
     def monthly() -> Any:
         return sql("SELECT sum(input), sum(cached), sum(output) FROM monthly_tokens")
 
-    model.replies = [["Let me check.", Call("pets", {"kilos": 9})], ["Yes."]]
+    # The second answer fails after its action.
+    model.replies = [
+        ["Let me check.", Call("pets", {"kilos": 9})],
+        ["Yes."],
+        [Call("pets", {"kilos": 9})],
+    ]
     # Claude leaves the cached tokens out of its `input_tokens`.
     model.usage = {
         "input_tokens": 10,
@@ -744,11 +754,11 @@ async def test_each_question_leaves_a_record_and_adds_its_tokens_to_the_month(
             *(2000, 1800, 10),
             *(name, ["pets"], "answered", True),
         ),
-        ("And two dogs?", "", 0, 0, 0, name, [], "failed", None),
+        ("And two dogs?", "", 1000, 900, 5, name, ["pets"], "failed", None),
     ]
     [after] = await monthly()
     spent = [now - (then or 0) for now, then in zip(after, before, strict=True)]
-    assert spent == [2000, 1800, 10]
+    assert spent == [3000, 2700, 15]
 
 
 async def test_deletes_the_old_conversations_when_it_starts_and_then_again(
