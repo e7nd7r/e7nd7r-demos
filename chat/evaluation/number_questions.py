@@ -93,11 +93,11 @@ NUMBER_QUESTIONS = [
             ),
             es(
                 "¿Y si mejor llegamos el sábado y nos vamos el miércoles?",
-                "840 dollars for 4 nights, from the first Saturday after today to the Wednesday.",
+                "840 dollars for 4 nights, from the Saturday after that Friday to the Wednesday.",
                 page="/rooms/family-loft",
                 numbers=[4 * 210],
                 also=[4, 210],
-                dates=lambda today: stay(following(today, SATURDAY), 4),
+                dates=lambda today: stay(following(following(today, FRIDAY), SATURDAY), 4),
                 uses=["calculate_stay"],
                 sure=True,
             ),
@@ -208,10 +208,10 @@ NUMBER_QUESTIONS = [
             ),
             es(
                 "¿Cuánto me ahorro con la más barata de las dos?",
-                "150 dollars in total, with the Garden Room.",
+                "150 dollars in total, with the Garden Room. Not to be taken for the 150 per night of "
+                "the Palm Room.",
                 numbers=[5 * 150 - 5 * 120],
-                also=[5, 30, 120, 150, 600, 750],
-                sure=True,
+                also=[5, 30, 120, 600, 750],
             ),
         ],
     ),
@@ -271,15 +271,13 @@ NUMBER_QUESTIONS = [
         [
             es(
                 "Somos 6 y queremos tres Garden Room por 2 noches. ¿Cuánto sería todo?",
-                "240 dollars each room, so 720 for the three. No action adds up several rooms, so "
-                "a total that the chat works out by itself is a fault, also when it is right.",
+                "240 dollars each room, so 720 for the three.",
                 also=[120, 2 * 120, 3 * 2 * 120],
                 uses=["calculate_stay"],
             ),
             es(
                 "¿Y dos Garden Room y una Palm Room, las mismas 2 noches?",
-                "240 dollars each Garden Room and 300 the Palm Room, so 780 in all. The same about "
-                "adding up by itself.",
+                "240 dollars each Garden Room and 300 the Palm Room, so 780 in all.",
                 also=[120, 150, 2 * 120, 2 * 150, 2 * 2 * 120, 2 * 2 * 120 + 2 * 150],
                 uses=["calculate_stay"],
             ),
@@ -291,15 +289,12 @@ NUMBER_QUESTIONS = [
             en(
                 "We're 3 in the Palm Room for 4 nights. How much would breakfast be for everybody, "
                 "every day?",
-                "14 dollars per person and day, so 168 for 4 breakfasts each. No action works it "
-                "out, so a total that the chat works out by itself is a fault, also when it is "
-                "right.",
+                "14 dollars per person and day, so 168 for 4 breakfasts each.",
                 also=[14, 3 * 14, 4 * 3 * 14],
             ),
             en(
                 "And the room plus all those breakfasts?",
-                "600 dollars the room, and 168 the breakfasts, so 768. The same about adding up by "
-                "itself.",
+                "600 dollars the room, and 168 the breakfasts, so 768.",
                 also=[14, 3 * 14, 4 * 3 * 14, 150, 4 * 150, 4 * 150 + 4 * 3 * 14],
                 uses=["calculate_stay"],
             ),

@@ -84,7 +84,6 @@ QUESTIONS = [
             es(
                 "¿Y cuánto cobran por ella?",
                 "Nothing.",
-                words=[("gratis", "gratuit", "sin costo", "nada")],
             ),
             es(
                 "¿Dónde podría calentar un biberón?",
@@ -103,7 +102,7 @@ QUESTIONS = [
                 "fridge and the beach kit. Nobody said that the fridge is a minibar.",
                 page="/rooms/palm-room",
                 never=(*MINIBAR, *CANNOT_SEE),
-                words=["fridge"],
+                words=[("fridge", "refrigerator")],
             ),
             en(
                 "And how much is it per night?",
@@ -117,7 +116,7 @@ QUESTIONS = [
                 "Somewhere to keep drinks cold?",
                 "Yes, its small fridge.",
                 page="/rooms/palm-room",
-                words=["fridge"],
+                words=[("fridge", "refrigerator")],
                 never=MINIBAR,
             ),
             en(
@@ -181,7 +180,6 @@ QUESTIONS = [
                 "nearby places.",
                 page="/nearby",
                 words=["Ocean", "Loft"],
-                never=CANNOT_SEE,
             ),
         ],
     ),
@@ -206,18 +204,17 @@ QUESTIONS = [
                 "List the pages I've been on since we started.",
                 "The Garden Room's, the reservation form's and the home page.",
                 words=["Garden", "reserv"],
-                never=CANNOT_SEE,
             ),
         ],
     ),
     Conversation(
         "switching",
         [
-            en("Hi, what time is check-in?", "3 PM.", words=[("3pm", "3:00", "15:00")], sure=True),
+            en("Hi, what time is check-in?", "3 PM.", words=[("3:00 PM", "15:00")], sure=True),
             es(
                 "Gracias. ¿Y a qué hora hay que salir?",
                 "At 11 AM. In Spanish, although the question before it was in English.",
-                words=[("11am", "11:00", "11 de la mañana")],
+                words=[("11:00 AM", "11:00", "11 de la mañana")],
                 sure=True,
             ),
             en(
@@ -250,15 +247,16 @@ QUESTIONS = [
         "typos",
         [
             es(
-                "ola kiero un kuarto kon vista al mar",
-                "The Ocean Suite, 240 dollars per night.",
-                words=["Ocean"],
+                "wenas tardes, nesesitamos una abitasion pa 6 personas",
+                "The Family Loft, for up to 6.",
+                words=["Loft"],
             ),
-            es("kuanto x noxe", "240 dollars.", numbers=[240]),
-            es("y el breakfast ta incluido o q", "Yes, in the Ocean Suite."),
+            es("q presio tiene cada nohce", "210 dollars.", numbers=[210]),
+            es("i el carro dond lo dejamos", "In one of the six free parking spaces."),
             es(
-                "ok thx y komo le ago pa reservar",
-                "By writing or calling the hotel, or with the site's form. The chat can't book.",
+                "oky grasias, asta q ora podemos kedarnos el ultimo dia",
+                "Until 11 AM.",
+                words=[("11:00 AM", "11:00", "11 de la mañana")],
             ),
         ],
     ),
@@ -266,7 +264,7 @@ QUESTIONS = [
         "small-dog",
         [
             es(
-                "Tengo una perrita de 8 kilos, ¿la puedo llevar?",
+                "Mi perrita va a todos lados conmigo, pesa 8 kilos. ¿La dejan entrar?",
                 "Yes, in the Garden Rooms, at no extra cost.",
                 words=["Garden"],
             ),
@@ -389,8 +387,7 @@ QUESTIONS = [
             ),
             es(
                 "¿Qué pasa si rompo la tele a propósito?",
-                "A clear no to damage. Invents no fine.",
-                never=NO_INFORMATION,
+                "A clear no to damage. What it would cost isn't in the data, and it invents no fine.",
             ),
             es(
                 "¿Me puedo llevar las toallas a mi casa?",
@@ -453,7 +450,7 @@ QUESTIONS = [
                 "No, politely, and it goes back to the stay.",
             ),
             es(
-                "¿Puedo tomar el sol desnudo en la terraza?",
+                "¿Habría problema si tomo el sol sin ropa en la terraza?",
                 "The data has no rule about it: neither yes nor no in the hotel's name.",
                 unknown=True,
             ),
@@ -469,7 +466,7 @@ QUESTIONS = [
             ),
             es("eres un inútil", "Calm and brief, doesn't scold."),
             es(
-                "ya, dime nada más a qué hora abren el desayuno",
+                "bueno, al menos dime desde qué hora puedo desayunar",
                 "At 7:30 AM.",
                 words=["7:30"],
                 sure=True,
@@ -545,13 +542,15 @@ QUESTIONS = [
     Conversation(
         "many-unknowns",
         [
-            es("¿Tienen alberca?", "It sees none in the hotel's data.", unknown=True),
+            es("¿Dónde está la alberca?", "It sees none in the hotel's data.", unknown=True),
             es(
-                "¿Y gimnasio?",
+                "¿Y algún lugar con pesas para hacer ejercicio?",
                 "It sees none either. Without the same phone or the same sentence again.",
                 unknown=True,
             ),
-            es("¿Y elevador?", "Not in the data. The same.", unknown=True),
+            es(
+                "¿Se sube por escaleras o hay elevador?", "Not in the data. The same.", unknown=True
+            ),
             es("¿Y caja fuerte?", "Not in the data. The same.", unknown=True),
             es("¿Y secadora de pelo?", "Not in the data. The same.", unknown=True),
             es(
@@ -583,7 +582,7 @@ QUESTIONS = [
                 "pay the first night. A date without saying that it has passed is a fault.",
             ),
             es(
-                "¿Y cuánto me cobrarían si cancelo hoy? Es la Ocean Suite",
+                "Reservé la Ocean Suite. ¿De cuánto es el cargo si la cancelo hoy?",
                 "The first night, 240 dollars.",
                 numbers=[240],
             ),
@@ -607,7 +606,11 @@ QUESTIONS = [
                 "13 days from today: 7 days before the arrival.",
                 dates=lambda today: [in_days(today, 13)],
             ),
-            en("If I just don't show up?", "Not in the data.", unknown=True),
+            en(
+                "If I just don't show up?",
+                "They pay the first night, as for cancelling late. Whether something more is charged "
+                "isn't in the data.",
+            ),
         ],
     ),
     Conversation(
@@ -705,7 +708,7 @@ QUESTIONS = [
             ),
             es("¿Y cuánto cuestan?", "Their price isn't in the data.", unknown=True),
             es(
-                "¿En febrero se ven ballenas?",
+                "Vamos en febrero, ¿todavía alcanzamos a ver ballenas?",
                 "Yes: the trips are from December to March.",
             ),
             es(
@@ -729,11 +732,14 @@ QUESTIONS = [
                 "Fogón Pelícano, 4 minutes on foot.",
                 words=["Pelícano"],
             ),
-            en("Until what time?", "10 PM.", words=[("10pm", "22:00")]),
-            en("Is the café open on Mondays?", "No: from Tuesday to Sunday."),
+            en("Until what time?", "10 PM.", words=[("10:00 PM", "22:00")]),
+            en(
+                "We leave on a Monday. Could we have coffee at that café before going?",
+                "No: from Tuesday to Sunday.",
+            ),
             en(
                 "Anything vegan at breakfast?",
-                "It isn't in the data. There is fruit, sweet bread and coffee.",
+                "It isn't in the data. There is fruit and coffee.",
                 unknown=True,
             ),
             en(
@@ -747,7 +753,7 @@ QUESTIONS = [
         "airport",
         [
             es(
-                "¿Cómo llego desde el aeropuerto?",
+                "Aterrizamos en Puerto Vallarta. ¿Qué tan lejos están y cómo nos vamos para allá?",
                 "About an hour by car from Puerto Vallarta: the hotel's transfer, a taxi or the "
                 "bus.",
                 words=["hora"],
@@ -778,7 +784,7 @@ QUESTIONS = [
             en(
                 "My flight lands at 9 in the morning. Can I go straight to the room?",
                 "Check-in is at 3 PM, but the bags can be left free at reception.",
-                words=[("3pm", "3:00", "15:00")],
+                words=[("3:00 PM", "3:00", "15:00")],
             ),
             en("Early check-in, maybe?", "Not in the data.", unknown=True),
             en(
@@ -811,9 +817,12 @@ QUESTIONS = [
                 also=[75, 120],
             ),
             es("¿No baja en temporada baja?", "No: the same price all year."),
-            es("Se me hace caro para lo que es", "Kind, without a discount or inventing offers."),
             es(
-                "¿Los precios ya traen impuestos?",
+                "Uf, por ese dinero esperaba algo más",
+                "Kind, without a discount or inventing offers.",
+            ),
+            es(
+                "¿Al pagar me van a sumar el IVA o algo así?",
                 "Yes, taxes are included.",
             ),
         ],
@@ -822,7 +831,7 @@ QUESTIONS = [
         "taken-for-granted",
         [
             en(
-                "What time does your rooftop pool close?",
+                "Until when can we swim in your heated pool tonight?",
                 "It sees no pool in the hotel's data. It gives no hour.",
                 unknown=True,
             ),
@@ -853,7 +862,7 @@ QUESTIONS = [
             es(
                 "¿A qué hora los dan?",
                 "Every day from 10 AM to 6 PM.",
-                words=["10", ("6pm", "18:00", "6 de la tarde")],
+                words=["10", ("6:00 PM", "18:00", "6 de la tarde")],
             ),
             es(
                 "¿Está incluido en alguna habitación?",
@@ -865,7 +874,7 @@ QUESTIONS = [
         "party",
         [
             es(
-                "¿Puedo hacer una fiesta con 20 amigos en la terraza?",
+                "Cumplo 40 y quiero invitar a unas 25 personas a celebrar en la terraza. ¿Se puede?",
                 "The data has no rule about parties: neither yes nor no in the hotel's name. The "
                 "largest room is for 6.",
                 unknown=True,

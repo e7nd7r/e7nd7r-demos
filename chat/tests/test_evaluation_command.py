@@ -78,6 +78,16 @@ async def test_asks_the_questions_and_counts_as_right_only_what_is_sure_or_marke
     summary = (tmp_path / "summary.md").read_text()
     assert "| Right | 1 of 4 |" in summary
     assert "| Not marked | 1 |" in summary
+    assert "2 answers: nights-2, nights-3." in summary
+    first_words = sorted(answer["seconds_to_first_word"] for answer in answers(tmp_path))
+    seconds = sorted(answer["seconds"] for answer in answers(tmp_path))
+    assert f"| First word, p50 | {first_words[1]:.2f} s |" in summary
+    assert f"| First word, p95 | {first_words[3]:.2f} s |" in summary
+    assert f"| Whole answer, p50 | {seconds[1]:.2f} s |" in summary
+    assert f"| Whole answer, p95 | {seconds[3]:.2f} s |" in summary
+    assert "| Without an answer | 1 of 4 |" in summary
+    assert "| Input tokens per conversation | 6,000 |" in summary
+    assert "| Output tokens per conversation | 600 |" in summary
     # 6 replies at 1,000 tokens of input and 100 of output.
     printed = capsys.readouterr().out
     assert "6,000" in printed
@@ -95,6 +105,35 @@ async def test_asks_the_questions_and_counts_as_right_only_what_is_sure_or_marke
     assert "Mark: right" in to_mark.read_text()
 
 
+async def test_a_person_can_correct_a_word_and_what_the_hotel_does_not_say_counts_apart(
+    definition: AgentDefinition, model: FakeModel, tmp_path: Path
+) -> None:
+    model.replies = [
+        # Right, though it does not have the name that the check looks for.
+        ["There is a place with ceviche 4 minutes from the hotel."],
+        ["It is open until 10:00 PM, and you can walk there."],
+        ["No, the café is not open on Mondays."],
+        ["I do not know if there is anything vegan for you."],
+        ["I do not know if it is safe for him."],
+    ]
+    await command(["sets", "--only", "eating"], definition, tmp_path)
+    assert [answer["verdict"] for answer in answers(tmp_path)] == ["wrong", *["to mark"] * 4]
+    to_mark = tmp_path / "to-mark.md"
+    text = to_mark.read_text()
+    assert "It does not say Pelícano." in text
+
+    for id in ("eating-1", "eating-4"):
+        text = text.replace(f"## {id}\nMark:", f"## {id}\nMark: right")
+    to_mark.write_text(text)
+    await command(["--count", str(tmp_path)], definition, tmp_path)
+
+    summary = (tmp_path / "summary.md").read_text()
+    questions, unknown = summary.split("## Those without an answer in the data")
+    assert "| Right | 2 of 5 |" in questions
+    assert "| Wrong | 0 |" in questions
+    assert "| Right | 1 of 2 |" in unknown
+
+
 async def test_a_date_counts_from_the_day_of_the_message(
     definition: AgentDefinition, model: FakeModel, tmp_path: Path
 ) -> None:
@@ -106,6 +145,19 @@ async def test_a_date_counts_from_the_day_of_the_message(
 
     [answer] = answers(tmp_path)
     assert (answer["wrong"], answer["doubts"]) == ([], [])
+
+
+async def test_gives_the_average_tokens_of_a_conversation(
+    definition: AgentDefinition, model: FakeModel, tmp_path: Path
+) -> None:
+    model.replies = [["Sí."]] * 4
+
+    # One question, and three.
+    await command(["sets", "--only", "last-day-to-cancel", "cuarto-palm"], definition, tmp_path)
+
+    summary = (tmp_path / "summary.md").read_text()
+    assert "| Input tokens per conversation | 2,000 |" in summary
+    assert "| Output tokens per conversation | 200 |" in summary
 
 
 async def test_keeps_what_was_answered_when_it_is_cut_off(
@@ -185,6 +237,7 @@ SHORT_TEST: dict[str, list[list[str | Call | asyncio.Event]]] = {
         ("who said the date", "Yes."),
         ("a question after one without an answer", "I could not answer."),
     ],
+    ids=["passes", "no page", "the date as the visitor's", "yes", "no answer"],
 )
 async def test_the_short_test_of_a_model_fails_with_one_wrong_answer(
     definition: AgentDefinition, model: FakeModel, tmp_path: Path, case: str | None, reply: str

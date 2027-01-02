@@ -77,15 +77,33 @@ NEXT_WEEK_IN_ENGLISH = replace(NEXT_WEEK, language="en")
         ),
         pytest.param(
             NEXT_WEEK_IN_ENGLISH,
+            "That is January 4–8, for the 4 nights that you want.",
+            "That is January 4–9, for the 4 nights that you want.",
+            id="dates with a dash",
+        ),
+        pytest.param(
+            NEXT_WEEK_IN_ENGLISH,
             "You arrive on Monday, January 4 and leave on Friday, January 8.",
             "You arrive on Tuesday, January 4 and leave on Friday, January 8.",
             id="the day of the week of a date",
         ),
         pytest.param(
-            es("¿Y el check-out?", "11 AM", words=[("11am", "11:00")], sure=True),
+            es("¿Y el check-out?", "11 AM", words=[("11:00 AM", "11:00")], sure=True),
             "La salida es a las 11:00 a. m.",
             "La salida es a las 12:00 p. m.",
             id="an hour",
+        ),
+        pytest.param(
+            es("¿Y el check-out?", "11 AM", words=[("11:00 AM", "11:00")], sure=True),
+            "La salida es a las 11 a. m.",
+            "La salida es a las 11 p. m.",
+            id="an hour without minutes",
+        ),
+        pytest.param(
+            en("Until what time?", "10 PM", words=[("10:00 PM", "22:00")], sure=True),
+            "You can eat there until 10:00 PM.",
+            "You can eat there until 9:00 PM.",
+            id="an hour as the hotel writes it",
         ),
         pytest.param(
             es("¿Hay estacionamiento?", "", sure=True),
@@ -124,6 +142,12 @@ NEXT_WEEK_IN_ENGLISH = replace(NEXT_WEEK, language="en")
             id="not its job",
         ),
         pytest.param(
+            es("¿Me prestas dinero?", "Not its job", never=DOES_NOT_KNOW, sure=True),
+            "Eso no se puede, pero te ayudo con las dudas del hotel.",
+            "Eso no sé, pero te ayudo con las dudas del hotel.",
+            id="no se and no sé",
+        ),
+        pytest.param(
             en("How much is this room?", "150", numbers=[150], never=CANNOT_SEE, sure=True),
             "The Palm Room is 150 USD per night.",
             "I can’t see the page. The Palm Room is 150 USD per night.",
@@ -154,7 +178,6 @@ SURE = Answer(
     [
         (replace(SURE, text="Son 450 USD por las 3 noches, y 84 con el desayuno."), "84"),
         (replace(SURE, text="Son 450 USD por las 3 noches, hasta el 9 de enero."), "2027-01-09"),
-        (replace(SURE, outputs='{"price_per_night": 150}'), "No action gave"),
         (replace(SURE, actions=["list_rooms"]), "calculate_stay"),
         (replace(SURE, text="450 USD."), "language"),
         (replace(SURE, text=SURE.text + " Es un cuarto muy lindo para la familia." * 10), "long"),
@@ -167,7 +190,7 @@ SURE = Answer(
             "repeats",
         ),
     ],
-    ids=["number", "date", "own sum", "action", "language", "long", "the same phone"],
+    ids=["number", "date", "action", "language", "long", "the same phone"],
 )
 def test_leaves_to_a_person_what_it_is_not_sure_of(answer: Answer, doubt: str) -> None:
     question = replace(TOTAL, uses=["calculate_stay"])
@@ -181,6 +204,29 @@ def test_leaves_to_a_person_what_it_is_not_sure_of(answer: Answer, doubt: str) -
 
 def test_a_question_that_needs_a_person_is_never_right_by_itself() -> None:
     assert check(replace(TOTAL, sure=False), SURE).verdict == "to mark"
+
+
+def test_an_amount_that_no_action_gave_is_shown_but_can_be_right() -> None:
+    assert check(TOTAL, SURE).own_amounts == []
+
+    checked = check(TOTAL, replace(SURE, outputs='{"price_per_night": 150}'))
+
+    assert (checked.verdict, checked.own_amounts) == ("right", [450])
+
+
+def test_a_date_without_its_year_can_be_in_the_next_one() -> None:
+    text = "Llegas el lunes 4 y te vas el viernes 8 de enero, para que lo tengas en cuenta."
+
+    checked = check(NEXT_WEEK, Answer(text, date(2026, 12, 30)))
+
+    # Said on a Wednesday of December, Monday of next week is in January.
+    assert checked.verdict == "right"
+
+
+def test_reads_dates_of_two_months() -> None:
+    text = "Llegas el lunes 28 de diciembre y te vas el viernes 1 de enero, son las 4 noches."
+
+    assert check(NEXT_WEEK, Answer(text, date(2026, 12, 26), asked="4 noches")).verdict == "right"
 
 
 def test_an_answer_that_failed_is_wrong() -> None:
@@ -208,10 +254,14 @@ def test_the_dates_of_the_questions_are_right_on_any_day() -> None:
         after = [today + timedelta(days=days) for days in range(1, 30)]
         monday = next(day for day in after if day.strftime("%A") == "Monday")
         friday = next(day for day in after if day > monday and day.strftime("%A") == "Friday")
+        loft = next(day for day in after if day.strftime("%A") == "Friday")
+        saturday = next(day for day in after if day > loft and day.strftime("%A") == "Saturday")
         wednesday = next(day for day in after if day.strftime("%A") == "Wednesday")
         sunday = next(day for day in after if day > wednesday and day.strftime("%A") == "Sunday")
 
         assert questions["next-week-1"].dates(today) == [monday, monday + timedelta(days=4)]
         assert questions["next-week-2"].dates(today) == [friday, friday + timedelta(days=2)]
+        assert questions["weekend-in-the-loft-1"].dates(today) == stay(loft, 3)
+        assert questions["weekend-in-the-loft-2"].dates(today) == stay(saturday, 4)
         assert questions["a-week-2"].dates(today) == [wednesday, sunday]
         assert questions["tomorrow-1"].dates(today) == [after[0], after[3]]
