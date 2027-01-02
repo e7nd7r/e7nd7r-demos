@@ -6,7 +6,14 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field
 
-from chat.service.conversation import Conversations, StillAnswering
+from chat.service.conversation import (
+    Closed,
+    Conversations,
+    NotAccepted,
+    StillAnswering,
+    TooManyConversations,
+    Unavailable,
+)
 
 router = APIRouter()
 
@@ -27,6 +34,17 @@ class Ui(BaseModel):
 class NewMessage(BaseModel):
     text: Annotated[str, Field(pattern=r"\S", max_length=2000)]
     ui: Ui
+    # Only the message that starts a conversation needs Turnstile's token.
+    turnstile: Annotated[str | None, Field(max_length=2048)] = None
+
+
+REFUSED = {
+    NotAccepted: status.HTTP_403_FORBIDDEN,
+    StillAnswering: status.HTTP_409_CONFLICT,
+    Closed: status.HTTP_410_GONE,
+    TooManyConversations: status.HTTP_429_TOO_MANY_REQUESTS,
+    Unavailable: status.HTTP_503_SERVICE_UNAVAILABLE,
+}
 
 
 @router.get("/conversations/{id}/events", response_class=EventSourceResponse)
@@ -38,11 +56,13 @@ async def events(
 
 
 @router.post("/conversations/{id}/messages", status_code=status.HTTP_202_ACCEPTED)
-async def add_message(id: UUID, message: NewMessage, service: Service) -> None:
+async def add_message(id: UUID, message: NewMessage, request: Request, service: Service) -> None:
+    assert request.client is not None
+    address = request.client.host
     try:
-        await service.add_message(id, message.text, message.ui.page)
-    except StillAnswering as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Still answering") from error
+        await service.add_message(id, message.text, message.ui.page, address, message.turnstile)
+    except tuple(REFUSED) as error:
+        raise HTTPException(REFUSED[type(error)], type(error).__name__) from error
 
 
 @router.get("/health")

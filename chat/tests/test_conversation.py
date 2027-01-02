@@ -7,19 +7,26 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, tzinfo
+from ipaddress import IPv6Address
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import httpx
 import psycopg
 import pytest
 from pydantic import BaseModel, JsonValue
-from servers import Call, FakeModel, serve
+from servers import Call, FakeModel, FakeTurnstile, serve
 
 from chat.builder import build_agent
 from chat.main import agent, create_app
-from chat.postgres import PostgresConversations
-from chat.service.ports import Action, ActionFailed, AgentDefinition, AssistantMessage, Message
+from chat.service.ports import (
+    Action,
+    ActionFailed,
+    AgentDefinition,
+    AssistantMessage,
+    Message,
+    Tokens,
+)
 from chat.settings import Settings
 
 pytestmark = pytest.mark.anyio
@@ -38,12 +45,17 @@ class Browser:
 
     url: str
     conversation: str = field(default_factory=lambda: str(uuid4()))
+    address: str = field(default_factory=lambda: str(IPv6Address(uuid4().int)))
+    """The visitor's, as a proxy in front of the server gives it."""
 
     async def send(
-        self, text: str = "Can I bring my dog?", page: str = "/rooms/ocean-suite"
+        self,
+        text: str = "Can I bring my dog?",
+        page: str = "/rooms/ocean-suite",
+        token: str | None = "a-token",
     ) -> int:
-        message = {"text": text, "ui": {"page": page}}
-        async with httpx.AsyncClient() as client:
+        message = {"text": text, "ui": {"page": page}, "turnstile": token}
+        async with httpx.AsyncClient(headers={"X-Forwarded-For": self.address}) as client:
             url = f"{self.url}/conversations/{self.conversation}/messages"
             return (await client.post(url, json=message)).status_code
 
@@ -89,6 +101,14 @@ async def until_the_end(events: AsyncIterator[Event]) -> list[Event]:
     return received
 
 
+async def sql(statement: str, *values: object) -> list[tuple[Any, ...]]:
+    """Runs it in the chat's database, and gives its rows if it has any."""
+    url = Settings().database_url.get_secret_value()
+    async with await psycopg.AsyncConnection.connect(url) as connection:
+        cursor = await connection.execute(statement.encode(), values)
+        return await cursor.fetchall() if cursor.description else []
+
+
 def text_of(events: list[Event]) -> str:
     return "".join(event.data["text"] for event in events if event.name == "text")
 
@@ -112,6 +132,14 @@ async def model() -> AsyncIterator[FakeModel]:
     async with serve(model.app) as url:
         model.url = url
         yield model
+
+
+@pytest.fixture(autouse=True)
+async def turnstile(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FakeTurnstile]:
+    turnstile = FakeTurnstile()
+    async with serve(turnstile.app) as url:
+        monkeypatch.setenv("TURNSTILE_URL", url)
+        yield turnstile
 
 
 @pytest.fixture
@@ -236,13 +264,10 @@ async def test_saves_the_words_of_the_user_and_then_their_details(
 
     await browser.send_and_wait()
 
-    database = Settings().database_url.get_secret_value()
-    async with await psycopg.AsyncConnection.connect(database) as connection:
-        rows = await connection.execute(
-            "SELECT number, role, content FROM messages WHERE conversation = %s ORDER BY number",
-            [browser.conversation],
-        )
-        saved = await rows.fetchall()
+    saved = await sql(
+        "SELECT number, role, content FROM messages WHERE conversation = %s ORDER BY number",
+        browser.conversation,
+    )
     assert saved == [
         (1, "user", {"text": "Can I bring my dog?"}),
         (2, "app", {"sent_at": "2026-12-29T23:59:00-06:00", "page": "/rooms/ocean-suite"}),
@@ -372,8 +397,9 @@ async def test_a_reload_shows_the_same_conversation(browser: Browser, model: Fak
 
     message = {"role": "user", "text": "Can I bring my dog?"}
     assert new.name == "snapshot"
-    assert new.data == {"messages": [], "answering": False, "days_kept": 30}
-    assert in_the_middle.data == {"messages": [message], "answering": True, "days_kept": 30}
+    same = {"closed": False, "days_kept": 30}
+    assert new.data == {"messages": [], "answering": False, **same}
+    assert in_the_middle.data == {"messages": [message], "answering": True, **same}
     assert answer == "Let me check.\n\nYes, it can."
     assert at_the_end.data["messages"] == [message, {"role": "assistant", "text": answer}]
     assert not at_the_end.data["answering"]
@@ -382,13 +408,11 @@ async def test_a_reload_shows_the_same_conversation(browser: Browser, model: Fak
 async def test_a_conversation_can_start_with_the_assistant(
     browser: Browser, model: FakeModel
 ) -> None:
-    database = Settings().database_url.get_secret_value()
-    async with await psycopg.AsyncConnection.connect(database) as connection:
-        await connection.execute(
-            "INSERT INTO conversations (id) VALUES (%s)", [browser.conversation]
-        )
-    await PostgresConversations(database).save_answer(
-        UUID(browser.conversation), [AssistantMessage(text="Welcome.", calls=[])]
+    await sql("INSERT INTO conversations (id) VALUES (%s)", browser.conversation)
+    await sql(
+        "INSERT INTO messages (conversation, number, role, content) "
+        """VALUES (%s, 1, 'assistant', '{"text": "Welcome.", "calls": []}')""",
+        browser.conversation,
     )
     model.replies = [["Yes."]]
 
@@ -418,7 +442,11 @@ async def test_the_agent_does_not_look_for_the_date_in_the_messages(
 
     pieces = [piece async for piece in answering.answer(conversation, date(2026, 12, 29))]
 
-    assert pieces == ["Hello.", AssistantMessage(text="Hello.", calls=[])]
+    assert pieces == [
+        "Hello.",
+        Tokens(input=1, cached=0, output=1),
+        AssistantMessage(text="Hello.", calls=[]),
+    ]
 
 
 async def test_goes_on_after_the_server_restarts(
@@ -582,3 +610,224 @@ async def test_only_the_site_can_call_it_from_a_browser(
     async with serve(create_app(Settings(), definition)) as url:
         assert await allowed(url, site) == site
         assert await allowed(url, "https://another.example") is None
+
+
+async def test_a_conversation_closes_at_its_last_message(
+    definition: AgentDefinition, model: FakeModel
+) -> None:
+    model.replies = [["Yes."], ["No."]]
+
+    async with serve(
+        create_app(Settings(), replace(definition, messages_per_conversation=2))
+    ) as url:
+        browser = Browser(url)
+        first = await browser.send_and_wait()
+        async with browser.events() as events:
+            assert not (await anext(events)).data["closed"]
+            await browser.send("And two dogs?")
+            last = [await anext(events) for _ in range(3)]
+        after = await browser.send("And three?")
+        snapshot = await browser.snapshot()
+
+    assert [event.name for event in first] == ["text", "done"]
+    assert [(event.name, event.data) for event in last] == [
+        ("text", {"text": "No."}),
+        ("done", {}),
+        ("closed", {}),
+    ]
+    assert after == 410
+    assert snapshot.data["closed"]
+    assert len(snapshot.data["messages"]) == 4
+
+
+async def test_a_visitor_starts_a_few_conversations_a_day(
+    definition: AgentDefinition, model: FakeModel
+) -> None:
+    model.replies = [["Yes."]] * 5
+
+    async with serve(create_app(Settings(), replace(definition, conversations_per_day=2))) as url:
+        first = Browser(url)
+        second, third = Browser(url, address=first.address), Browser(url, address=first.address)
+        await first.send_and_wait()
+        await second.send_and_wait()
+
+        assert await third.send() == 429
+        assert (await third.snapshot()).data["messages"] == []
+        await second.send_and_wait("And two dogs?")
+        await Browser(url).send_and_wait()
+
+        yesterday = "UPDATE conversations SET started_at = now() - interval '1 day' WHERE id = %s"
+        await sql(yesterday, first.conversation)
+        await third.send_and_wait()
+
+
+@pytest.mark.parametrize("limit", ["monthly_input_tokens", "monthly_output_tokens"])
+async def test_answers_nobody_once_the_tokens_of_the_month_are_spent(
+    definition: AgentDefinition, model: FakeModel, limit: str
+) -> None:
+    model.replies = [["Yes."]]
+    # Those of another month do not count.
+    await sql(
+        "INSERT INTO monthly_tokens (month, input, cached, output) "
+        "VALUES ('2000-01-01', 60000000, 0, 4000000) ON CONFLICT DO NOTHING"
+    )
+
+    limits: dict[str, Any] = {limit: 1}
+    async with serve(create_app(Settings(), definition)) as url:
+        started = Browser(url)
+        await started.send_and_wait()
+    async with serve(create_app(Settings(), replace(definition, **limits))) as url:
+        assert await Browser(url, started.conversation).send() == 503
+        assert await Browser(url).send() == 503
+
+    assert len(model.requests) == 1
+
+
+async def test_only_the_start_of_a_conversation_needs_turnstile(
+    browser: Browser, model: FakeModel, turnstile: FakeTurnstile
+) -> None:
+    model.replies = [["Yes."], ["No."]]
+
+    await browser.send_and_wait()
+    assert await browser.send("And two dogs?", token=None) == 202
+
+    secret = Settings().turnstile_secret_key.get_secret_value()
+    # Without the visitor's address, which Turnstile does not need.
+    assert turnstile.requests == [{"secret": secret, "response": "a-token"}]
+
+
+@pytest.mark.parametrize(
+    ("accepts", "token"),
+    [(False, "a-token"), (None, "a-token"), (True, None)],
+    ids=["refused", "broken", "without a token"],
+)
+async def test_does_not_start_when_turnstile_does_not_accept_the_visitor(
+    browser: Browser,
+    model: FakeModel,
+    turnstile: FakeTurnstile,
+    accepts: bool | None,
+    token: str | None,
+) -> None:
+    turnstile.accepts = accepts
+
+    assert await browser.send(token=token) == 403
+
+    assert (await browser.snapshot()).data["messages"] == []
+    assert model.requests == []
+
+
+async def test_each_question_leaves_a_record_and_adds_its_tokens_to_the_month(
+    browser: Browser, model: FakeModel, turnstile: FakeTurnstile
+) -> None:
+    def monthly() -> Any:
+        return sql("SELECT sum(input), sum(cached), sum(output) FROM monthly_tokens")
+
+    # The visitor waits for it too.
+    turnstile.seconds = 0.2
+    # The second answer fails after its action.
+    model.replies = [
+        ["Let me check.", Call("pets", {"kilos": 9})],
+        ["Yes."],
+        [Call("pets", {"kilos": 9})],
+    ]
+    # Claude leaves the cached tokens out of its `input_tokens`.
+    model.usage = {
+        "input_tokens": 10,
+        "cache_read_input_tokens": 900,
+        "cache_creation_input_tokens": 90,
+        "output_tokens": 5,
+    }
+    [before] = await monthly()
+
+    await browser.send_and_wait()
+    await browser.send_and_wait("And two dogs?")
+
+    records = await sql(
+        "SELECT question, answer, input, cached, output, model, tools, result, "
+        "time_to_first_token > interval '0.2 seconds' AND time_to_first_token < total_time "
+        "FROM question_records WHERE conversation = %s ORDER BY asked_at",
+        browser.conversation,
+    )
+    name = agent.model.name
+    assert records == [
+        (
+            "Can I bring my dog?",
+            "Let me check.\n\nYes.",
+            *(2000, 1800, 10),
+            *(name, ["pets"], "answered", True),
+        ),
+        ("And two dogs?", "", 1000, 900, 5, name, ["pets"], "failed", None),
+    ]
+    [after] = await monthly()
+    spent = [now - (then or 0) for now, then in zip(after, before, strict=True)]
+    assert spent == [3000, 2700, 15]
+
+
+async def test_deletes_the_old_conversations_when_it_starts_and_then_again(
+    definition: AgentDefinition, model: FakeModel, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Longer than in the hotel, so that the test deletes nothing else from the database.
+    definition = replace(definition, days_kept=1000)
+    model.replies = [["Yes."], ["Yes."]]
+
+    async def make_older(browser: Browser, days: int) -> None:
+        older = "UPDATE conversations SET started_at = now() - %s * interval '1 day' WHERE id = %s"
+        await sql(older, days, browser.conversation)
+
+    async def rows(browser: Browser) -> list[int]:
+        tables = {
+            "conversations": "id",
+            "messages": "conversation",
+            "question_records": "conversation",
+        }
+        counts = [
+            await sql(f"SELECT count(*) FROM {table} WHERE {id} = %s", browser.conversation)
+            for table, id in tables.items()
+        ]
+        return [count for [(count,)] in counts]
+
+    async def deleted(browser: Browser) -> None:
+        async with asyncio.timeout(5):
+            while await rows(browser) != [0, 0, 0]:
+                await asyncio.sleep(0.01)
+
+    async with serve(create_app(Settings(), definition)) as url:
+        old, recent = Browser(url), Browser(url)
+        await old.send_and_wait()
+        await recent.send_and_wait()
+    await make_older(old, 1001)
+    await make_older(recent, 999)
+
+    async with serve(create_app(Settings(), definition)):
+        await deleted(old)
+        assert await rows(recent) == [1, 3, 1]
+
+    monkeypatch.setattr("chat.service.conversation.SECONDS_BETWEEN_DELETIONS", 0.1)
+    async with serve(create_app(Settings(), definition)):
+        await asyncio.sleep(0.05)
+        await make_older(recent, 1001)
+        await deleted(recent)
+
+
+async def test_keeps_only_a_keyed_hash_of_the_visitors_address(
+    definition: AgentDefinition,
+    model: FakeModel,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    model.replies = [["Yes."], ["Yes."]]
+    address = Browser("").address
+
+    saved = []
+    for key in ("a-key", "another-key"):
+        monkeypatch.setenv("VISITOR_KEY", key)
+        async with serve(create_app(Settings(), definition)) as url:
+            browser = Browser(url, address=address)
+            await browser.send_and_wait()
+        row = "SELECT visitor, conversations::text FROM conversations WHERE id = %s"
+        saved += await sql(row, browser.conversation)
+
+    [(first, _), (second, _)] = saved
+    assert first != second
+    assert address not in f"{saved}{caplog.text}"

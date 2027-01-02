@@ -8,12 +8,13 @@ export const daysKept = 12
 
 const site = 'http://localhost:3000'
 
-type NewMessage = { text: string; ui: { page: string } }
+type NewMessage = { text: string; ui: { page: string }; turnstile?: string }
 
 class Conversation {
   messages: { role: 'user' | 'assistant'; text: string }[] = []
   /** The pieces of the answer in progress, if there is one. */
   answer: string[] | null = null
+  closed = false
   connections = new Set<ServerResponse>()
 }
 
@@ -26,7 +27,11 @@ const event = (name: string, data: object) => `event: ${name}\ndata: ${JSON.stri
 export class ChatServer {
   /** The calls of the browser to the events and to the messages. */
   calls = 0
-  received: NewMessage[] = []
+  received: Omit<NewMessage, 'turnstile'>[] = []
+  /** The token of each message that arrived, accepted or not. */
+  tokens: (string | undefined)[] = []
+  /** The status that the next message gets, instead of being accepted. */
+  refusal?: number
   private conversations = new Map<string, Conversation>()
   private asked = new Conversation()
   private server = createServer((request, response) => this.handle(request, response))
@@ -55,6 +60,12 @@ export class ChatServer {
     messages.push({ role: 'assistant', text: answer?.join('') ?? '' })
     this.asked.answer = null
     this.send('done', {})
+  }
+
+  /** Ends the conversation of the last question. */
+  close() {
+    this.asked.closed = true
+    this.send('closed', {})
   }
 
   fail() {
@@ -87,10 +98,16 @@ export class ChatServer {
     }
   }
 
-  private add(conversation: Conversation, message: NewMessage) {
+  private add(conversation: Conversation, { turnstile, ...message }: NewMessage) {
     const { text, ui } = message
+    this.tokens.push(turnstile)
+    const { refusal } = this
+    this.refusal = undefined
+    if (refusal) return refusal
     if (!/\S/.test(text) || text.length > 2000 || !/^\/[A-Za-z0-9/_-]*$/.test(ui.page)) return 422
     if (conversation.answer !== null) return 409
+    if (conversation.closed) return 410
+    if (conversation.messages.length === 0 && !turnstile) return 403
     this.received.push(message)
     conversation.messages.push({ role: 'user', text })
     conversation.answer = []
@@ -98,9 +115,10 @@ export class ChatServer {
     return 202
   }
 
-  private connect({ messages, answer, connections }: Conversation, response: ServerResponse) {
+  private connect(conversation: Conversation, response: ServerResponse) {
+    const { messages, answer, closed, connections } = conversation
     response.writeHead(200, { 'Content-Type': 'text/event-stream' })
-    const snapshot = { messages, answering: answer !== null, days_kept: daysKept }
+    const snapshot = { messages, answering: answer !== null, closed, days_kept: daysKept }
     response.write(event('snapshot', snapshot))
     for (const text of answer ?? []) response.write(event('text', { text }))
     connections.add(response)

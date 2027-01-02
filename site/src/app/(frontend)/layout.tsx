@@ -37,7 +37,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <p>{hotel.email}</p>
           <p>This is a demo: the hotel does not exist.</p>
         </footer>
-        {chatUrl && <Chat url={chatUrl} />}
+        {chatUrl && (
+          <Chat url={chatUrl} siteKey={process.env.TURNSTILE_SITE_KEY ?? ''}>
+            <p>
+              <Link href="/reservation">Open the reservation form</Link>, or contact the hotel:{' '}
+              {hotel.phone}, {hotel.email}.
+            </p>
+          </Chat>
+        )}
       </body>
     </html>
   )

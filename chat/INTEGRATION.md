@@ -6,8 +6,21 @@ To the chat's server, only while the chat window is open:
 
 - The conversation's id, a random UUID that the window makes and keeps in the browser's `localStorage`. Whoever has it can read the conversation.
 - With each message, its text, of at most 2,000 characters, and the path of the page where the visitor is, such as `/rooms`.
+- With the message that starts a conversation, a token of Cloudflare Turnstile.
 
-The server saves both with the date and time. The model receives the whole conversation, with the page and the date of each message.
+The server saves the text and the page with the date and time. The model receives the whole conversation, with the page and the date of each message.
+
+To tell visitors apart, the server saves a keyed hash of their IP address, and never the address itself.
+
+Before a conversation starts, the window loads Turnstile's script from `challenges.cloudflare.com`, which checks that the visitor is not a bot. The server asks Cloudflare whether the token is good, and sends nothing else about the visitor.
+
+## What the server keeps
+
+Each conversation, and a record of each question: its answer, how long it took, its tokens, the model, the actions and the result. Both are deleted 30 days after the conversation started. The tokens of each month are added up apart, without anything about the visitors.
+
+## What the site gives to the window
+
+The address of the chat's server, the page where the visitor is, Turnstile's site key, and what to show when a conversation reaches its limit of messages: here, a link to the reservation form, and the hotel's phone and e-mail.
 
 ## The pages that it can open
 

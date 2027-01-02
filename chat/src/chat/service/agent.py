@@ -28,6 +28,7 @@ from chat.service.ports import (
     AssistantMessage,
     Message,
     MessageDetails,
+    Tokens,
     UserMessage,
 )
 
@@ -59,8 +60,11 @@ class Agent:
 
     async def answer(
         self, conversation: list[Message], today: date
-    ) -> AsyncIterator[str | Message]:
-        """Gives each piece of text as the model writes it, and each message once it is complete."""
+    ) -> AsyncIterator[str | Tokens | Message]:
+        """Gives each piece of text as the model writes it, and each message once it is complete.
+
+        The tokens that a message took come right before it.
+        """
         state = State(messages=_prompt(conversation), today=today)
         async for part in self._graph.astream(
             state, stream_mode=["messages", "updates"], version="v2"
@@ -72,6 +76,8 @@ class Agent:
             elif part["type"] == "updates":
                 for update in part["data"].values():
                     for message in update["messages"]:
+                        if isinstance(message, AIMessage):
+                            yield _tokens(message)
                         yield _from_langchain(message)
 
 
@@ -135,6 +141,16 @@ def _to_langchain(message: Message) -> AnyMessage:
             return SystemMessage(
                 f"The visitor's message was sent on {sent_at}, from the page {message.page}."
             )
+
+
+def _tokens(message: AIMessage) -> Tokens:
+    if message.usage_metadata is None:
+        raise ValueError("The model did not say how many tokens it used")
+    return Tokens(
+        input=message.usage_metadata["input_tokens"],
+        cached=message.usage_metadata.get("input_token_details", {}).get("cache_read") or 0,
+        output=message.usage_metadata["output_tokens"],
+    )
 
 
 def _from_langchain(message: AnyMessage) -> Message:
