@@ -105,7 +105,7 @@ uv run python -m evaluation load model
 uv run python -m evaluation --only nights typos
 ```
 
-The results are in a new folder of `chat/evaluation/results/`, and each answer is saved as it comes. `to-mark.md` has those that the code isn't sure of, then those that it says are wrong, and then those that it says are right. A person marks the first ones, and can correct the others. This counts the marks in `summary.md`, without the model:
+The results are in a new folder of `chat/evaluation/results/`, which git ignores, and each answer is saved as it comes. `to-mark.md` has those that the code isn't sure of, then those that it says are wrong, and then those that it says are right. A person marks the first ones, and can correct the others. This counts the marks in `summary.md`, without the model:
 
 ```
 uv run python -m evaluation --count evaluation/results/2027-01-31-180000
