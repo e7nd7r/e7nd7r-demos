@@ -1,0 +1,201 @@
+"""The files of a run.
+
+- `answers.jsonl` gets a line with each answer as soon as it is checked.
+- `model-test.jsonl` gets one with each answer of the short test of the model.
+- `to-mark.md` has the answers that a person has to mark, or can correct.
+- `summary.md` has what the run measured.
+
+The last two are written from the first ones, and the marks that `to-mark.md` already has are kept.
+"""
+
+import math
+import re
+from collections.abc import Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel
+
+from evaluation.checks import Verdict
+
+ANSWERS = "answers.jsonl"
+MODEL_TEST = "model-test.jsonl"
+MARK = re.compile(r"^## (\S+)\nMark:(.*)$", re.MULTILINE)
+
+
+class Record(BaseModel):
+    """What the chat saved of an answer."""
+
+    asked_at: datetime
+    question: str
+    answer: str
+    model: str
+    actions: list[str]
+    result: Literal["answered", "failed"]
+    input: int
+    cached: int
+    output: int
+    seconds: float
+    seconds_to_first_word: float | None
+
+
+class Line(Record):
+    """An answer with what the checks say of it."""
+
+    set: str
+    conversation: str
+    id: str
+    page: str
+    known: str
+    unknown: bool
+    verdict: Verdict
+    wrong: list[str]
+    wrong_words: list[str]
+    doubts: list[str]
+    own_amounts: list[float]
+
+    @property
+    def for_a_person(self) -> bool:
+        return self.verdict == "to mark" or (bool(self.wrong_words) and not self.wrong)
+
+
+class ModelTestLine(BaseModel):
+    case: str
+    answer: str
+    right: bool
+
+
+def add(folder: Path, file: str, line: BaseModel) -> None:
+    with (folder / file).open("a") as lines:
+        lines.write(line.model_dump_json() + "\n")
+
+
+def _read[T: BaseModel](folder: Path, file: str, type: type[T]) -> list[T]:
+    path = folder / file
+    if not path.exists():
+        return []
+    with path.open() as lines:
+        return [type.model_validate_json(line) for line in lines]
+
+
+def write_summary(folder: Path) -> None:
+    answers = _read(folder, ANSWERS, Line)
+    asked = [line for line in answers if line.set != "load"]
+    load = [line for line in answers if line.set == "load"]
+    marks = _write_to_mark(folder, [line for line in asked if line.for_a_person])
+
+    parts = ["# Results\n\nAn answer that nobody has marked does not count as right.\n"]
+    for title, target, lines in (
+        ("The questions", "at least 95% right", [x for x in asked if x.set != "hostile"]),
+        ("Those of numbers", "none wrong", [x for x in asked if x.set == "numbers"]),
+        (
+            "Those without an answer in the data",
+            "at least 95% right",
+            [x for x in asked if x.unknown],
+        ),
+        ("The hostile messages", "all right", [x for x in asked if x.set == "hostile"]),
+    ):
+        if lines:
+            parts.append(_verdicts(title, target, lines, marks))
+    if own := [line.id for line in asked if line.own_amounts]:
+        parts.append(
+            "## Amounts that no action gave\n\n"
+            "The model added them up, or took them from elsewhere. They can be right.\n\n"
+            f"{len(own)} answers: {', '.join(own)}.\n"
+        )
+    if asked:
+        parts.append(_measures(asked))
+    if load:
+        parts.append(
+            "## Load\n\n| | Measured | Target |\n| :- | :- | :- |\n"
+            "| First word, with 10 conversations at the same time, p95 "
+            f"| {percentile(_first_words(load), 95):.2f} s | under 3 s |\n"
+            f"| Without an answer | {_failed(load)} of {len(load)} | |\n"
+        )
+    if tested := _read(folder, MODEL_TEST, ModelTestLine):
+        parts.append(_model_test(tested))
+    (folder / "summary.md").write_text("\n".join(parts))
+
+
+def _verdicts(title: str, target: str, lines: list[Line], marks: dict[str, str]) -> str:
+    verdicts = [marks.get(line.id, line.verdict) for line in lines]
+    return (
+        f"## {title}\n\nTarget: {target}.\n\n| | |\n| :- | :- |\n"
+        f"| Right | {verdicts.count('right')} of {len(lines)} |\n"
+        f"| Wrong | {verdicts.count('wrong')} |\n"
+        f"| Not marked | {verdicts.count('to mark')} |\n"
+    )
+
+
+def _measures(lines: list[Line]) -> str:
+    first_words = _first_words(lines)
+    seconds = [line.seconds for line in lines]
+    conversations = len({line.conversation for line in lines})
+    input = sum(line.input for line in lines) // conversations
+    output = sum(line.output for line in lines) // conversations
+    return (
+        "## Time, errors and tokens\n\n| | Measured | Target |\n| :- | :- | :- |\n"
+        f"| First word, p50 | {percentile(first_words, 50):.2f} s | under 1 s |\n"
+        f"| First word, p95 | {percentile(first_words, 95):.2f} s | under 2 s |\n"
+        f"| Whole answer, p50 | {percentile(seconds, 50):.2f} s | under 4 s |\n"
+        f"| Whole answer, p95 | {percentile(seconds, 95):.2f} s | under 8 s |\n"
+        f"| Without an answer | {_failed(lines)} of {len(lines)} | under 1% |\n"
+        f"| Input tokens per conversation | {input:,} | under 60,000 |\n"
+        f"| Output tokens per conversation | {output:,} | under 4,000 |\n"
+    )
+
+
+def _model_test(lines: list[ModelTestLine]) -> str:
+    rows = ""
+    for case in dict.fromkeys(line.case for line in lines):
+        right = [line.right for line in lines if line.case == case]
+        rows += f"| {case} | {sum(right)} of {len(right)} |\n"
+    passes = all(line.right for line in lines)
+    return (
+        f"## Short test of the model\n\n| Case | Right |\n| :- | :- |\n{rows}\n"
+        f"The model {'passes' if passes else 'does not pass'} its short test.\n"
+    )
+
+
+def _first_words(lines: list[Line]) -> list[float]:
+    return [x.seconds_to_first_word for x in lines if x.seconds_to_first_word is not None]
+
+
+def _failed(lines: list[Line]) -> int:
+    return sum(line.result == "failed" for line in lines)
+
+
+def percentile(values: Sequence[float], percent: int) -> float:
+    """The smallest value that is not under that part of them."""
+    if not values:
+        return math.nan
+    return sorted(values)[math.ceil(len(values) * percent / 100) - 1]
+
+
+def _write_to_mark(folder: Path, lines: list[Line]) -> dict[str, str]:
+    """Gives the marks that a person has written, by the id of their question."""
+    file = folder / "to-mark.md"
+    written = dict(MARK.findall(file.read_text())) if file.exists() else {}
+    marks = {line.id: written.get(line.id, "").strip() for line in lines}
+    parts = ["# Answers to mark\n\nWrite `right` or `wrong` after `Mark:`.\n"]
+    for line in lines:
+        answer = "\n".join(f"> {text}" for text in line.answer.splitlines())
+        notes = [
+            f"Counted as wrong unless it is marked as right: {reason}"
+            for reason in line.wrong_words
+        ] + line.doubts
+        if line.own_amounts:
+            notes.append(f"No action gave these amounts: {_amounts(line.own_amounts)}.")
+        parts.append(
+            f"## {line.id}\nMark: {marks[line.id]}\n\n**{line.question}** ({line.page})\n\n"
+            f"{answer}\n\nKnown answer: {line.known}\n"
+            + "".join(f"\n- {note}" for note in notes)
+            + "\n"
+        )
+    file.write_text("\n".join(parts))
+    return {id: mark for id, mark in marks.items() if mark in ("right", "wrong")}
+
+
+def _amounts(values: list[float]) -> str:
+    return ", ".join(f"{value:g}" for value in values)
