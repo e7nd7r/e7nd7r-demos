@@ -133,4 +133,5 @@ async def command(arguments: Sequence[str], definition: AgentDefinition, folder:
     if options.count:
         write_summary(options.count)
     else:
-        await Run(definition, folder).run(options.parts or PARTS, options.only)
+        parts = options.parts or (["sets"] if options.only else PARTS)
+        await Run(definition, folder).run(parts, options.only)

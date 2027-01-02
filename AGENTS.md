@@ -102,7 +102,7 @@ It prints the tokens and their cost, and stops by itself at 3 million tokens of 
 
 ```
 uv run python -m evaluation load model
-uv run python -m evaluation sets --only nights typos
+uv run python -m evaluation --only nights typos
 ```
 
 The results are in a new folder of `chat/evaluation/results/`, and each answer is saved as it comes. The code marks what it can be sure of. A person writes the other marks in `to-mark.md`, and this counts them in `summary.md`, without the model:
