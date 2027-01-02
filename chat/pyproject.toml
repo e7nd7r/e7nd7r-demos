@@ -36,10 +36,12 @@ extend-select = ["I"]
 [tool.mypy]
 strict = true
 plugins = ["pydantic.mypy"]
-files = ["src", "tests"]
+files = ["src", "tests", "evaluation"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# For `evaluation`, which is not part of the package.
+pythonpath = ["."]
 
 [tool.importlinter]
 root_package = "chat"
