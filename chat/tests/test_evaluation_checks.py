@@ -238,6 +238,11 @@ def test_a_date_that_has_passed_can_be_in_the_next_year() -> None:
 
     assert (checked.verdict, checked.doubts) == ("to mark", ["It has other dates: 2028-03-28."])
 
+    # The nearest 28th of December is a Monday of 2026, and the next one is a Tuesday of 2027.
+    checked = check(TOTAL, replace(SURE, text=text.replace("marzo", "diciembre")))
+
+    assert (checked.verdict, checked.doubts) == ("to mark", ["It has other dates: 2027-12-28."])
+
 
 def test_reads_dates_of_two_months() -> None:
     text = "Llegas el lunes 28 de diciembre y te vas el viernes 1 de enero, son las 4 noches."

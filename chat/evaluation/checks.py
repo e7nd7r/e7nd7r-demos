@@ -242,7 +242,7 @@ def dates_in(text: str, near: date) -> dict[date, int | None]:
                 weekday = WEEKDAYS.get(parts.get("weekday") or "")
                 if day < near and weekday not in (None, day.weekday()):
                     # One that has passed can be that of the next year.
-                    day = max(days)
+                    day = next((later for later in days if later > near), day)
                 found[day] = found.get(day) if weekday is None else weekday
     return found
 

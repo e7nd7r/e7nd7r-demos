@@ -143,8 +143,13 @@ async def test_a_person_can_correct_a_word_and_what_the_hotel_does_not_say_count
     text = to_mark.read_text()
     assert "It does not say Pelícano." in text
 
+    to_mark.write_text(text.replace("## eating-1\nMark:", "## eating-1\nMark: right, it is near"))
+    with pytest.raises(SystemExit, match="eating-1"):
+        await command(["--count", str(tmp_path)], definition, tmp_path)
+    assert "Mark: right, it is near" in to_mark.read_text()
+
     for id in ("eating-1", "eating-4"):
-        text = text.replace(f"## {id}\nMark:", f"## {id}\nMark: right")
+        text = text.replace(f"## {id}\nMark:", f"## {id}\nMark: Right")
     to_mark.write_text(text)
     await command(["--count", str(tmp_path)], definition, tmp_path)
 

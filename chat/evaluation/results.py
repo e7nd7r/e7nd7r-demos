@@ -198,7 +198,9 @@ def _write_to_mark(folder: Path, lines: list[Line]) -> dict[str, str]:
     """Gives the verdict of each question by its id, which is its mark if a person has written it."""
     file = folder / "to-mark.md"
     written = dict(MARK.findall(file.read_text())) if file.exists() else {}
-    marks = {line.id: written.get(line.id, "").strip() for line in lines}
+    marks = {line.id: written.get(line.id, "").strip().lower() for line in lines}
+    if wrong := [id for id, mark in marks.items() if mark not in ("", "right", "wrong")]:
+        raise SystemExit(f"These marks are not `right` or `wrong`: {', '.join(wrong)}.")
     parts = [
         "# Answers to mark\n\nWrite `right` or `wrong` after `Mark:`, even if the code says otherwise.\n"
     ]
@@ -210,10 +212,7 @@ def _write_to_mark(folder: Path, lines: list[Line]) -> dict[str, str]:
         parts.append(f"# {title}\n")
         parts += [_to_mark(line, marks[line.id]) for line in lines if line.verdict == verdict]
     file.write_text("\n".join(parts))
-    return {
-        line.id: marks[line.id] if marks[line.id] in ("right", "wrong") else line.verdict
-        for line in lines
-    }
+    return {line.id: marks[line.id] or line.verdict for line in lines}
 
 
 def _to_mark(line: Line, mark: str) -> str:
