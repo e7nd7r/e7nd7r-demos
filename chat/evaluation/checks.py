@@ -99,7 +99,8 @@ DATES = [
         r"(?P<year>20\d\d)-(?P<month>\d\d)-(?P<day>\d\d)",
     )
 ]
-NUMBER = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+# The thousands of "1,200" and "1.200", and the decimals of "1.5".
+NUMBER = r"\d{1,3}(?:[,.]\d{3}(?!\d))+(?:\.\d+)?|\d+(?:\.\d+)?"
 NOT_NUMBERS = re.compile(
     r"\+\d[\d ()-]{7,}"  # A phone.
     r"|\b\d{1,2}(?::\d\d)?[ap]m\b|\b\d{1,2}:\d\d\b"  # An hour.
@@ -265,7 +266,7 @@ def amounts_in(text: str) -> set[float]:
 
 
 def _number(text: str) -> float:
-    return float(text.replace(",", ""))
+    return float(re.sub(r"[,.](?=\d{3}(?!\d))", "", text))
 
 
 def _list(values: set[date] | set[float]) -> str:

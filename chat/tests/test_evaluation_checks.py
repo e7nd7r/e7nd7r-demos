@@ -52,6 +52,12 @@ NEXT_WEEK_IN_ENGLISH = replace(NEXT_WEEK, language="en")
             id="a number with a comma",
         ),
         pytest.param(
+            es("¿Y por 10 noches?", "1,200", numbers=[1200], sure=True),
+            "Son 1.200 USD por las 10 noches.",
+            "Son 1.100 USD por las 10 noches.",
+            id="a number with a point",
+        ),
+        pytest.param(
             en("How many fit in the suite?", "4", numbers=[4], sure=True),
             "The suite is for up to four people.",
             "The suite is for up to three people.",
