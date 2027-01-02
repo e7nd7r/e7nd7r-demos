@@ -71,7 +71,6 @@ NUMBER_QUESTIONS = [
                 "What if we stay one more night? What day would we leave, and what's the total?",
                 "360 dollars for 3 nights, leaving on the Monday.",
                 numbers=[3 * 120],
-                also=[120, 3],
                 dates=lambda today: stay(following(following(today, MONDAY), FRIDAY), 3)[1:],
                 uses=["calculate_stay"],
             ),
@@ -211,7 +210,6 @@ NUMBER_QUESTIONS = [
                 "150 dollars in total, with the Garden Room. Not to be taken for the 150 per night of "
                 "the Palm Room.",
                 numbers=[5 * 150 - 5 * 120],
-                also=[5, 30, 120, 600, 750],
             ),
         ],
     ),
@@ -249,13 +247,11 @@ NUMBER_QUESTIONS = [
                 "We're 5 friends. Is there one room for all of us, and how much is it per night?",
                 "Only the Family Loft, for up to 6 people, at 210 dollars.",
                 numbers=[210],
-                also=[6],
                 words=["Loft"],
             ),
             en(
                 "And if 2 more come, do the 7 of us fit in it?",
                 "No: 6 people fit at most, so they need another room.",
-                also=[6],
             ),
             en(
                 "How many rooms of that type do you have?",
@@ -272,13 +268,11 @@ NUMBER_QUESTIONS = [
             es(
                 "Somos 6 y queremos tres Garden Room por 2 noches. ¿Cuánto sería todo?",
                 "240 dollars each room, so 720 for the three.",
-                also=[120, 2 * 120, 3 * 2 * 120],
                 uses=["calculate_stay"],
             ),
             es(
                 "¿Y dos Garden Room y una Palm Room, las mismas 2 noches?",
                 "240 dollars each Garden Room and 300 the Palm Room, so 780 in all.",
-                also=[120, 150, 2 * 120, 2 * 150, 2 * 2 * 120, 2 * 2 * 120 + 2 * 150],
                 uses=["calculate_stay"],
             ),
         ],
@@ -290,12 +284,10 @@ NUMBER_QUESTIONS = [
                 "We're 3 in the Palm Room for 4 nights. How much would breakfast be for everybody, "
                 "every day?",
                 "14 dollars per person and day, so 168 for 4 breakfasts each.",
-                also=[14, 3 * 14, 4 * 3 * 14],
             ),
             en(
                 "And the room plus all those breakfasts?",
                 "600 dollars the room, and 168 the breakfasts, so 768.",
-                also=[14, 3 * 14, 4 * 3 * 14, 150, 4 * 150, 4 * 150 + 4 * 3 * 14],
                 uses=["calculate_stay"],
             ),
         ],
@@ -307,7 +299,6 @@ NUMBER_QUESTIONS = [
                 "Si llego en 30 días, ¿cuál es el último día en que puedo cancelar gratis? Dígame "
                 "la fecha exacta.",
                 "7 days before the arrival, so 23 days from today.",
-                also=[7],
                 dates=lambda today: [in_days(today, 23)],
             ),
         ],

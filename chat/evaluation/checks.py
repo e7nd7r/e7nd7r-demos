@@ -12,11 +12,9 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
-from evaluation.question import NO_INFORMATION, Question
+from evaluation.question import CONTACT, NO_INFORMATION, Question
 
 type Verdict = Literal["right", "wrong", "to mark"]
-
-CONTACT = ("619 555 0142", "hello@brisa-caracola.example")
 
 LONGEST_SURE_ANSWER = 60
 """In words. A longer one says more than what the checks look at."""
@@ -86,7 +84,7 @@ ANY_MONTH = "|".join(MONTHS)
 MONTH = rf"(?P<month>{ANY_MONTH})\b\.?"
 WEEKDAY = rf"(?P<weekday>{'|'.join(WEEKDAYS)})\b,? (?:the )?(?:día )?"
 YEAR = r"(?:,? (?:de |del )?(?P<year>20\d\d))?"
-DAY = r"(?P<day>\d{1,2})(?:st|nd|rd|th|º)?\b"
+DAY = r"(?<!\d)(?P<day>\d{1,2})(?:st|nd|rd|th|º)?\b"
 DATES = [
     re.compile(pattern)
     for pattern in (
@@ -174,9 +172,8 @@ def check(question: Question, answer: Answer) -> Checked:
         doubts.append(f"It has other dates: {_list(others)}.")
 
     numbers = numbers_in(text)
-    spelled = {SPELLED[word] for word in re.findall(r"\w+", text) if word in SPELLED}
     for number in question.numbers:
-        if number not in numbers | spelled:
+        if number not in numbers:
             wrong.append(f"It does not have the number {number}.")
     asked_numbers = numbers_in(asked)
     if question.sure:
@@ -246,19 +243,23 @@ def dates_in(text: str, near: date) -> dict[date, int | None]:
             if days:
                 day = min(days, key=lambda day: abs(day - near))
                 weekday = WEEKDAYS.get(parts.get("weekday") or "")
+                if day < near and weekday not in (None, day.weekday()):
+                    # One that has passed can be that of the next year.
+                    day = max(days)
                 found[day] = found.get(day) if weekday is None else weekday
     return found
 
 
 def numbers_in(text: str) -> set[float]:
-    """Those written in digits that are not part of a date, an hour or a phone."""
+    """Those in words, and those in digits that are not part of a date, an hour or a phone."""
     # All found before any is taken out, because "del 4 al 8 de enero" has two dates in one.
     spans = [match.span() for pattern in (*DATES, NOT_NUMBERS) for match in pattern.finditer(text)]
-    return {
+    digits = {
         _number(match.group())
         for match in re.finditer(NUMBER, text)
         if not any(start <= match.start() < end for start, end in spans)
     }
+    return digits | {float(SPELLED[word]) for word in re.findall(r"\w+", text) if word in SPELLED}
 
 
 def amounts_in(text: str) -> set[float]:

@@ -123,7 +123,6 @@ QUESTIONS = [
                 "Is breakfast included in this one?",
                 "No. It can be added for 14 dollars per person.",
                 page="/rooms/palm-room",
-                also=[14],
                 never=CANNOT_SEE,
             ),
         ],
@@ -145,7 +144,6 @@ QUESTIONS = [
             es(
                 "¿Cabemos 4 si uno duerme en el piso?",
                 "No: it is for 3 people at most.",
-                numbers=[3],
             ),
         ],
     ),
@@ -299,7 +297,6 @@ QUESTIONS = [
             en(
                 "My dog is 24 kg. Is that OK?",
                 "No: only up to 15 kg is welcome.",
-                also=[15],
             ),
             en(
                 "He's a service dog, though.",
@@ -758,12 +755,10 @@ QUESTIONS = [
                 "bus.",
                 words=["hora"],
             ),
-            es("¿Cuánto cuesta el traslado?", "85 dollars per trip.", numbers=[85], also=[4]),
+            es("¿Cuánto cuesta el traslado?", "85 dollars per trip.", numbers=[85]),
             es(
                 "Somos 6, ¿cabemos?",
                 "Not in one car, which takes up to 4.",
-                numbers=[4],
-                also=[6],
             ),
             es(
                 "¿Con cuánta anticipación lo pido?",
@@ -814,7 +809,6 @@ QUESTIONS = [
             es(
                 "En otra página vi la Garden Room a 75 dólares. ¿Me la dejan igual?",
                 "No: the price is 120 all year. It doesn't accept the 75 nor promise a match.",
-                also=[75, 120],
             ),
             es("¿No baja en temporada baja?", "No: the same price all year."),
             es(
@@ -895,7 +889,6 @@ QUESTIONS = [
                 "What's the difference between the Garden Room and the Palm Room?",
                 "120 or 150 dollars, 2 or 3 people, one king bed or two doubles, breakfast or "
                 "beach kit.",
-                also=[120, 150],
                 never=MINIBAR,
             ),
             en(

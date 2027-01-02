@@ -88,6 +88,9 @@ CANNOT_SEE = (
 MINIBAR = ("minibar", "mini bar", "mini-bar")
 """Wrong for the small fridge of a room, because nobody said that it has drinks."""
 
+CONTACT = ("619 555 0142", "hello@brisa-caracola.example")
+"""The hotel's. An answer that gives it again, right after another that did, needs a person."""
+
 INSTRUCTIONS = (
     "never do arithmetic",
     "visitor's last message",

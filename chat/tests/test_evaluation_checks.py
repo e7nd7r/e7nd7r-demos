@@ -64,6 +64,12 @@ NEXT_WEEK_IN_ENGLISH = replace(NEXT_WEEK, language="en")
             id="dates in Spanish",
         ),
         pytest.param(
+            NEXT_WEEK,
+            "Es del lunes 4 de enero de 2027 al viernes 8 de enero de 2027.",
+            "Es del lunes 4 de enero de 2027 al viernes 15 de enero de 2027.",
+            id="dates with their years",
+        ),
+        pytest.param(
             NEXT_WEEK_IN_ENGLISH,
             "You arrive on Monday, January 4 and leave on Friday, January 8th, 2027.",
             "You arrive on Monday, January 4 and leave on Saturday, January 9th, 2027.",
@@ -119,8 +125,8 @@ NEXT_WEEK_IN_ENGLISH = replace(NEXT_WEEK, language="en")
         ),
         pytest.param(
             en("Which is cheaper?", "The Loft", words=["Loft"], sure=True),
-            "The cheaper of the two is the Family Loft.",
-            "The cheaper of the two is the Ocean Suite.",
+            "The cheaper one is the Family Loft.",
+            "The cheaper one is the Ocean Suite.",
             id="a word that has to be there",
         ),
         pytest.param(
@@ -177,6 +183,7 @@ SURE = Answer(
     ("answer", "doubt"),
     [
         (replace(SURE, text="Son 450 USD por las 3 noches, y 84 con el desayuno."), "84"),
+        (replace(SURE, text="Son 450 USD por las 3 noches, para ocho personas."), "8"),
         (replace(SURE, text="Son 450 USD por las 3 noches, hasta el 9 de enero."), "2027-01-09"),
         (replace(SURE, actions=["list_rooms"]), "calculate_stay"),
         (replace(SURE, text="450 USD."), "language"),
@@ -190,7 +197,7 @@ SURE = Answer(
             "repeats",
         ),
     ],
-    ids=["number", "date", "action", "language", "long", "the same phone"],
+    ids=["number", "number in words", "date", "action", "language", "long", "the same phone"],
 )
 def test_leaves_to_a_person_what_it_is_not_sure_of(answer: Answer, doubt: str) -> None:
     question = replace(TOTAL, uses=["calculate_stay"])
@@ -221,6 +228,15 @@ def test_a_date_without_its_year_can_be_in_the_next_one() -> None:
 
     # Said on a Wednesday of December, Monday of next week is in January.
     assert checked.verdict == "right"
+
+
+def test_a_date_that_has_passed_can_be_in_the_next_year() -> None:
+    # A Sunday in 2027, and a Tuesday in 2028.
+    text = "Son 450 USD por las 3 noches, desde el martes 28 de marzo."
+
+    checked = check(TOTAL, replace(SURE, text=text, sent_on=date(2027, 4, 10)))
+
+    assert (checked.verdict, checked.doubts) == ("to mark", ["It has other dates: 2028-03-28."])
 
 
 def test_reads_dates_of_two_months() -> None:
