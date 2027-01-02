@@ -112,4 +112,5 @@ async def ask_model(agent: Agent, case: Case) -> tuple[str, Tokens]:
     except Exception:
         # A model that refuses these messages does not pass, and the other cases go on.
         logger.exception("The model did not answer")
+        return "", tokens
     return text, tokens

@@ -15,16 +15,19 @@ from chat.settings import Settings
 TURNSTILE_TEST_KEY = "1x0000000000000000000000000000000AA"
 """Cloudflare's secret key for tests, which accepts `TURNSTILE_TEST_TOKEN`."""
 TURNSTILE_TEST_TOKEN = "XXXX.DUMMY.TOKEN.XXXX"
+VISITOR_KEY = "evaluation"
+"""Of its own, so that its conversations are not those of a visitor of the chat on this computer."""
 
 
 @asynccontextmanager
 async def chat_server(settings: Settings, definition: AgentDefinition) -> AsyncIterator[str]:
     """Runs the chat on a free port and gives its address.
 
-    It is as visitors have it, with the same database, except for Turnstile's key and for how many
+    It is as visitors have it, with the same database, except for these two keys and for how many
     conversations one visitor can start in a day.
     """
-    settings = settings.model_copy(update={"turnstile_secret_key": SecretStr(TURNSTILE_TEST_KEY)})
+    keys = {"turnstile_secret_key": TURNSTILE_TEST_KEY, "visitor_key": VISITOR_KEY}
+    settings = settings.model_copy(update={name: SecretStr(key) for name, key in keys.items()})
     app = create_app(settings, replace(definition, conversations_per_day=100_000))
     config = uvicorn.Config(app, port=0, log_config=None, timeout_graceful_shutdown=1)
     server = uvicorn.Server(config)

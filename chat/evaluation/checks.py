@@ -1,9 +1,8 @@
 """What the code can tell about an answer by itself.
 
-What is certainly bad makes an answer wrong. A word that is missing or must not be there does too,
-but a person can correct it, because a right answer may say it in another way. What the code can't
-be sure of is a doubt, and a person decides. An answer is right without a person only if its
-question says that the checks are enough.
+What looks bad makes an answer wrong. What the code can't be sure of is a doubt, and a person
+decides. An answer is right without a person only if its question says that the checks are enough.
+A person can correct all of it, because a right answer may say things in another way.
 """
 
 import re
@@ -132,15 +131,13 @@ class Answer:
 class Checked:
     sure: bool
     wrong: list[str] = field(default_factory=list)
-    wrong_words: list[str] = field(default_factory=list)
-    """Also wrong, unless a person says that the answer is right."""
     doubts: list[str] = field(default_factory=list)
     own_amounts: list[float] = field(default_factory=list)
     """Those that no action gave. They don't make an answer wrong, because they can be right."""
 
     @property
     def verdict(self) -> Verdict:
-        if self.wrong or self.wrong_words:
+        if self.wrong:
             return "wrong"
         return "right" if self.sure and not self.doubts else "to mark"
 
@@ -186,10 +183,10 @@ def check(question: Question, answer: Answer) -> Checked:
     for word in question.words:
         options = (word,) if isinstance(word, str) else word
         if not any(has(text, option) for option in options):
-            checked.wrong_words.append(f"It does not say {' or '.join(options)}.")
+            wrong.append(f"It does not say {' or '.join(options)}.")
     for word in question.never:
         if has(text, word):
-            checked.wrong_words.append(f"It says {word}.")
+            wrong.append(f"It says {word}.")
     for action in question.uses:
         if action not in answer.actions:
             doubts.append(f"It did not use {action}.")

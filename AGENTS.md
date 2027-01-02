@@ -98,14 +98,14 @@ The command in `chat/evaluation/` asks the real model 200 questions and 30 hosti
 uv run python -m evaluation
 ```
 
-It prints the tokens and their cost, and stops by itself at 3 million tokens of input or 120,000 of output. They count for the month, except for those of the short test. Only a part of it, or some conversations of the sets:
+It prints the tokens and their approximate cost, and stops by itself at 3 million tokens of input or 120,000 of output. It looks at them after each answer, and those still on their way when it stops are not in what it prints. The tokens count for the month, except for those of the short test. Only a part of it, or some conversations of the sets:
 
 ```
 uv run python -m evaluation load model
 uv run python -m evaluation --only nights typos
 ```
 
-The results are in a new folder of `chat/evaluation/results/`, and each answer is saved as it comes. The code marks what it can be sure of. A person writes the other marks in `to-mark.md`, and this counts them in `summary.md`, without the model:
+The results are in a new folder of `chat/evaluation/results/`, and each answer is saved as it comes. `to-mark.md` has those that the code isn't sure of, then those that it says are wrong, and then those that it says are right. A person marks the first ones, and can correct the others. This counts the marks in `summary.md`, without the model:
 
 ```
 uv run python -m evaluation --count evaluation/results/2027-01-31-180000

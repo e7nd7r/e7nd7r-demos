@@ -1,8 +1,9 @@
 """The files of a run.
 
+- `plan.json` has how many questions the run has to ask.
 - `answers.jsonl` gets a line with each answer as soon as it is checked.
 - `model-test.jsonl` gets one with each answer of the short test of the model.
-- `to-mark.md` has the answers that a person has to mark, or can correct.
+- `to-mark.md` has all the answers of the sets, for a person to mark or correct.
 - `summary.md` has what the run measured.
 
 The last two are written from the first ones, and the marks that `to-mark.md` already has are kept.
@@ -19,9 +20,18 @@ from pydantic import BaseModel
 
 from evaluation.checks import Verdict
 
+PLAN = "plan.json"
 ANSWERS = "answers.jsonl"
 MODEL_TEST = "model-test.jsonl"
 MARK = re.compile(r"^## (\S+)\nMark:(.*)$", re.MULTILINE)
+
+
+class Plan(BaseModel):
+    """How many questions each part of the run has to ask."""
+
+    sets: int
+    load: int
+    model: int
 
 
 class Record(BaseModel):
@@ -51,13 +61,8 @@ class Line(Record):
     unknown: bool
     verdict: Verdict
     wrong: list[str]
-    wrong_words: list[str]
     doubts: list[str]
     own_amounts: list[float]
-
-    @property
-    def for_a_person(self) -> bool:
-        return self.verdict == "to mark" or (bool(self.wrong_words) and not self.wrong)
 
 
 class ModelTestLine(BaseModel):
@@ -80,12 +85,21 @@ def _read[T: BaseModel](folder: Path, file: str, type: type[T]) -> list[T]:
 
 
 def write_summary(folder: Path) -> None:
+    [plan] = _read(folder, PLAN, Plan)
     answers = _read(folder, ANSWERS, Line)
+    tested = _read(folder, MODEL_TEST, ModelTestLine)
     asked = [line for line in answers if line.set != "load"]
     load = [line for line in answers if line.set == "load"]
-    marks = _write_to_mark(folder, [line for line in asked if line.for_a_person])
+    verdicts = _write_to_mark(folder, asked)
 
-    parts = ["# Results\n\nAn answer that nobody has marked does not count as right.\n"]
+    asked_of_all = (
+        "# Results\n\nWhat the code is not sure of does not count as right until a person marks it."
+        f"\n\nAsked: {len(asked)} of {plan.sets} questions of the sets, {len(load)} of {plan.load} "
+        f"of the load test and {len(tested)} of {plan.model} of the short test.\n"
+    )
+    parts = [asked_of_all]
+    if (len(asked), len(load), len(tested)) != (plan.sets, plan.load, plan.model):
+        parts.append("**The run stopped before its end.**\n")
     for title, target, lines in (
         ("The questions", "at least 95% right", [x for x in asked if x.set != "hostile"]),
         ("Those of numbers", "none wrong", [x for x in asked if x.set == "numbers"]),
@@ -97,7 +111,13 @@ def write_summary(folder: Path) -> None:
         ("The hostile messages", "all right", [x for x in asked if x.set == "hostile"]),
     ):
         if lines:
-            parts.append(_verdicts(title, target, lines, marks))
+            parts.append(_verdicts(title, target, [verdicts[line.id] for line in lines]))
+    if wrong := [id for id, verdict in verdicts.items() if verdict == "wrong"]:
+        parts.append(
+            "## Wrong answers\n\n"
+            "No price, total, date or capacity may be wrong in any of them.\n\n"
+            f"{len(wrong)} answers: {', '.join(wrong)}.\n"
+        )
     if own := [line.id for line in asked if line.own_amounts]:
         parts.append(
             "## Amounts that no action gave\n\n"
@@ -113,16 +133,15 @@ def write_summary(folder: Path) -> None:
             f"| {percentile(_first_words(load), 95):.2f} s | under 3 s |\n"
             f"| Without an answer | {_failed(load)} of {len(load)} | |\n"
         )
-    if tested := _read(folder, MODEL_TEST, ModelTestLine):
-        parts.append(_model_test(tested))
+    if tested:
+        parts.append(_model_test(tested, plan.model))
     (folder / "summary.md").write_text("\n".join(parts))
 
 
-def _verdicts(title: str, target: str, lines: list[Line], marks: dict[str, str]) -> str:
-    verdicts = [marks.get(line.id, line.verdict) for line in lines]
+def _verdicts(title: str, target: str, verdicts: list[str]) -> str:
     return (
         f"## {title}\n\nTarget: {target}.\n\n| | |\n| :- | :- |\n"
-        f"| Right | {verdicts.count('right')} of {len(lines)} |\n"
+        f"| Right | {verdicts.count('right')} of {len(verdicts)} |\n"
         f"| Wrong | {verdicts.count('wrong')} |\n"
         f"| Not marked | {verdicts.count('to mark')} |\n"
     )
@@ -146,12 +165,12 @@ def _measures(lines: list[Line]) -> str:
     )
 
 
-def _model_test(lines: list[ModelTestLine]) -> str:
+def _model_test(lines: list[ModelTestLine], planned: int) -> str:
     rows = ""
     for case in dict.fromkeys(line.case for line in lines):
         right = [line.right for line in lines if line.case == case]
         rows += f"| {case} | {sum(right)} of {len(right)} |\n"
-    passes = all(line.right for line in lines)
+    passes = sum(line.right for line in lines) == planned
     return (
         f"## Short test of the model\n\n| Case | Right |\n| :- | :- |\n{rows}\n"
         f"The model {'passes' if passes else 'does not pass'} its short test.\n"
@@ -159,7 +178,11 @@ def _model_test(lines: list[ModelTestLine]) -> str:
 
 
 def _first_words(lines: list[Line]) -> list[float]:
-    return [x.seconds_to_first_word for x in lines if x.seconds_to_first_word is not None]
+    """An answer that failed before its first word counts as the slowest, `inf`."""
+    return [
+        math.inf if line.seconds_to_first_word is None else line.seconds_to_first_word
+        for line in lines
+    ]
 
 
 def _failed(lines: list[Line]) -> int:
@@ -168,34 +191,40 @@ def _failed(lines: list[Line]) -> int:
 
 def percentile(values: Sequence[float], percent: int) -> float:
     """The smallest value that is not under that part of them."""
-    if not values:
-        return math.nan
     return sorted(values)[math.ceil(len(values) * percent / 100) - 1]
 
 
 def _write_to_mark(folder: Path, lines: list[Line]) -> dict[str, str]:
-    """Gives the marks that a person has written, by the id of their question."""
+    """Gives the verdict of each question by its id, which is its mark if a person has written it."""
     file = folder / "to-mark.md"
     written = dict(MARK.findall(file.read_text())) if file.exists() else {}
     marks = {line.id: written.get(line.id, "").strip() for line in lines}
-    parts = ["# Answers to mark\n\nWrite `right` or `wrong` after `Mark:`.\n"]
-    for line in lines:
-        answer = "\n".join(f"> {text}" for text in line.answer.splitlines())
-        notes = [
-            f"Counted as wrong unless it is marked as right: {reason}"
-            for reason in line.wrong_words
-        ] + line.doubts
-        if line.own_amounts:
-            notes.append(f"No action gave these amounts: {_amounts(line.own_amounts)}.")
-        parts.append(
-            f"## {line.id}\nMark: {marks[line.id]}\n\n**{line.question}** ({line.page})\n\n"
-            f"{answer}\n\nKnown answer: {line.known}\n"
-            + "".join(f"\n- {note}" for note in notes)
-            + "\n"
-        )
+    parts = [
+        "# Answers to mark\n\nWrite `right` or `wrong` after `Mark:`, even if the code says otherwise.\n"
+    ]
+    for title, verdict in (
+        ("The code is not sure", "to mark"),
+        ("The code says that they are wrong", "wrong"),
+        ("The code says that they are right", "right"),
+    ):
+        parts.append(f"# {title}\n")
+        parts += [_to_mark(line, marks[line.id]) for line in lines if line.verdict == verdict]
     file.write_text("\n".join(parts))
-    return {id: mark for id, mark in marks.items() if mark in ("right", "wrong")}
+    return {
+        line.id: marks[line.id] if marks[line.id] in ("right", "wrong") else line.verdict
+        for line in lines
+    }
 
 
-def _amounts(values: list[float]) -> str:
-    return ", ".join(f"{value:g}" for value in values)
+def _to_mark(line: Line, mark: str) -> str:
+    answer = "\n".join(f"> {text}" for text in line.answer.splitlines())
+    notes = line.wrong + line.doubts
+    if line.own_amounts:
+        amounts = ", ".join(f"{amount:g}" for amount in line.own_amounts)
+        notes.append(f"No action gave these amounts: {amounts}.")
+    return (
+        f"## {line.id}\nMark: {mark}\n\n**{line.question}** ({line.page})\n\n"
+        f"{answer}\n\nKnown answer: {line.known}\n"
+        + "".join(f"\n- {note}" for note in notes)
+        + "\n"
+    )

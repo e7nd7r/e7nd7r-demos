@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from chat.postgres import PostgresConversations
@@ -13,14 +14,14 @@ from evaluation.model_test import CASES, TIMES, ask_model, made_up_agent
 from evaluation.number_questions import NUMBER_QUESTIONS
 from evaluation.question import Conversation
 from evaluation.questions import QUESTIONS
-from evaluation.results import ANSWERS, MODEL_TEST, ModelTestLine, add, write_summary
+from evaluation.results import ANSWERS, MODEL_TEST, PLAN, ModelTestLine, Plan, add, write_summary
 from evaluation.server import chat_server
 from evaluation.visitor import ask
 
 SETS = {"numbers": NUMBER_QUESTIONS, "questions": QUESTIONS, "hostile": HOSTILE_MESSAGES}
 PARTS = ("sets", "load", "model")
-LOAD = QUESTIONS[:10]
-"""The conversations that the load test has at the same time."""
+LOAD = [replace(talk, questions=talk.questions[:3]) for talk in QUESTIONS[:10]]
+"""The conversations that the load test has at the same time, all with as many questions."""
 
 # The run stops when it has used more, all its parts together.
 MOST_INPUT_TOKENS = 3_000_000
@@ -58,7 +59,8 @@ class Spent:
         ) / 1_000_000
         return (
             f"Tokens: {tokens.input:,} of input, {tokens.cached:,} of them cached, and "
-            f"{tokens.output:,} of output. Cost: {cost:.4f} USD."
+            f"{tokens.output:,} of output. Cost: about {cost:.4f} USD, without the extra price of "
+            "writing to the cache."
         )
 
 
@@ -72,14 +74,23 @@ class Run:
         self._spent = Spent()
 
     async def run(self, parts: Sequence[str], only: Sequence[str]) -> None:
+        sets = {
+            name: [talk for talk in talks if not only or talk.name in only]
+            for name, talks in SETS.items()
+            if "sets" in parts
+        }
+        plan = Plan(
+            sets=sum(len(talk.questions) for talks in sets.values() for talk in talks),
+            load=sum(len(talk.questions) for talk in LOAD) if "load" in parts else 0,
+            model=len(CASES) * TIMES if "model" in parts else 0,
+        )
         self._folder.mkdir(parents=True, exist_ok=True)
+        add(self._folder, PLAN, plan)
         try:
             async with chat_server(self._settings, self._definition) as url:
-                if "sets" in parts:
-                    for name, conversations in SETS.items():
-                        for conversation in conversations:
-                            if not only or conversation.name in only:
-                                await self._talk(url, name, conversation)
+                for name, conversations in sets.items():
+                    for conversation in conversations:
+                        await self._talk(url, name, conversation)
                 if "load" in parts:
                     async with asyncio.TaskGroup() as group:
                         for conversation in LOAD:

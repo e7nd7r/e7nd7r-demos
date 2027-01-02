@@ -49,7 +49,6 @@ async def ask(
             unknown=question.unknown,
             verdict=checked.verdict,
             wrong=checked.wrong,
-            wrong_words=checked.wrong_words,
             doubts=checked.doubts,
             own_amounts=checked.own_amounts,
         )
